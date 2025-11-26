@@ -1,12 +1,10 @@
-import { useRef } from "react";
-import "./App.css";
+import './App.css';
+import { VolumeViewer } from './components/VolumeViewer';
 
 function App() {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-
   return (
     <div className="app">
-      <canvas ref={canvasRef} className="canvas" />
+      <VolumeViewer nrrdUrl="/heavy-welk-shell.nrrd" />
     </div>
   );
 }
