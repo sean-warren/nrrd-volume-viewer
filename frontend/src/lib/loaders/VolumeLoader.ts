@@ -1,4 +1,13 @@
-import type { VolumeData, VolumeParser } from "../../types/volume";
+import {
+  ClampToEdgeWrapping,
+  Data3DTexture,
+  LinearFilter,
+  RedFormat,
+  UnsignedByteType,
+} from "three";
+import { defaultAppearance, generateVolumeId } from "../../store/volumeStore";
+import type { VolumeData, VolumeParser, VolumeState } from "../../types/volume";
+import { logDebug } from "../logger";
 import { NRRDParser } from "./NRRDParser";
 
 /** Registered parsers */
@@ -29,7 +38,7 @@ function getParserForFile(filename: string): VolumeParser {
  * @returns The volume data
  * @throws If the volume cannot be loaded
  */
-export async function loadVolume(url: string): Promise<VolumeData> {
+export async function loadVolume(url: string): Promise<VolumeState> {
   const parser = getParserForFile(url);
 
   const response = await fetch(url);
@@ -39,5 +48,59 @@ export async function loadVolume(url: string): Promise<VolumeData> {
     );
 
   const buffer = await response.arrayBuffer();
-  return parser.parse(buffer);
+  const volumeData = await parser.parse(buffer);
+
+  return createVolumeState(url, volumeData);
+}
+
+/**
+ * Create a VolumeState object from volume data
+ *
+ * @param url - The URL of the volume
+ * @param volumeData - The volume data
+ * @returns The VolumeState object
+ */
+const createVolumeState = (
+  url: string,
+  volumeData: VolumeData
+): VolumeState => {
+  const id = generateVolumeId();
+  const name = url.split("/").pop() || "Volume";
+  const texture = createVolumeTexture(volumeData.voxels, volumeData.shape);
+  const shape = volumeData.shape;
+  const voxelSize = volumeData.voxelSize;
+  const appearance = { ...defaultAppearance };
+  return { id, name, texture, shape, voxelSize, appearance };
+};
+
+/**
+ * Create a THREE.Data3DTexture from Uint8 volume data
+ */
+export function createVolumeTexture(
+  data: Uint8Array,
+  shape: [number, number, number]
+): Data3DTexture {
+  const [width, height, depth] = shape;
+
+  const texture = new Data3DTexture(data, width, height, depth);
+
+  // Single channel (grayscale) byte data
+  texture.format = RedFormat;
+  texture.type = UnsignedByteType;
+
+  // Trilinear filtering for smooth interpolation
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+
+  // Clamp to edge to prevent sampling outside volume
+  texture.wrapS = ClampToEdgeWrapping;
+  texture.wrapT = ClampToEdgeWrapping;
+  texture.wrapR = ClampToEdgeWrapping;
+
+  // Mark for upload to GPU
+  texture.needsUpdate = true;
+
+  logDebug(`Created 3D texture: ${width} x ${height} x ${depth}`);
+
+  return texture;
 }

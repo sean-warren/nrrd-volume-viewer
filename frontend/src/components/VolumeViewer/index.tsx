@@ -1,4 +1,4 @@
-import { AttributePanel } from "../controls/AttributePanel";
+import { AttributePanel } from "../AttributePanel";
 import { Viewport } from "../Viewport";
 import { useLoadVolumeFromUrl } from "./lib";
 import { Container, Overlay, ViewportWrapper } from "./styled";

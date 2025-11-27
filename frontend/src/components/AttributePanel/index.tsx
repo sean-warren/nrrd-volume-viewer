@@ -1,10 +1,10 @@
-import { AppearanceControls } from "../AppearanceControls";
 import { Panel } from "./styled";
+import { VolumeAppearanceControls } from "./VolumeAppearanceControls";
 
 export function AttributePanel() {
   return (
     <Panel>
-      <AppearanceControls />
+      <VolumeAppearanceControls />
     </Panel>
   );
 }

@@ -1,18 +1,37 @@
-export type ColormapType = "grayscale" | "turbo" | "viridis" | "plasma";
-export type NoiseType = "hash" | "ign" | "blue" | "hybrid" | "wang";
-export type FilterType = "nearest" | "trilinear";
-export type SliceAxis = 0 | 1 | 2;
+import type { Data3DTexture } from "three";
 
-export interface CropBox {
-  enabled: boolean;
-  center: [number, number, number];
-  size: [number, number, number];
-  quaternion: [number, number, number, number];
+export type VolumeId = string;
+
+export interface VolumeData {
+  /** Voxel intensities as bytes (0-255) */
+  voxels: Uint8Array;
+  /** Number of voxels in each dimension [x, y, z] */
+  shape: [number, number, number];
+  /** Uniform voxel size (physical units per voxel) */
+  voxelSize: number;
 }
 
-export interface SlicePlane {
-  enabled: boolean;
-  axis: SliceAxis;
-  position: number;
-  fullPlane: boolean;
+export interface VolumeParser {
+  /** File extensions this parser handles (lowercase, no dot) */
+  readonly extensions: readonly string[];
+  /** Parse raw bytes into VolumeData */
+  parse(bytes: ArrayBuffer): Promise<VolumeData>;
+}
+
+export type ColormapName = "grayscale" | "turbo" | "viridis" | "plasma";
+
+export interface VolumeAppearance {
+  opacity: number;
+  rangeMapMin: number;
+  rangeMapMax: number;
+  colormap: ColormapName;
+}
+
+export interface VolumeState {
+  id: VolumeId;
+  name: string;
+  texture: Data3DTexture | null;
+  shape: [number, number, number];
+  voxelSize: number;
+  appearance: VolumeAppearance;
 }
