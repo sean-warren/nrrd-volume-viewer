@@ -1,7 +1,7 @@
-import { useVolumeStore } from "../../../store/volumeStore";
-import type { ColormapName } from "../../../types/volume";
-import { RangeSlider } from "../../RangeSlider";
-import { Slider } from "../../Slider";
+import { RangeSlider } from "components/RangeSlider";
+import { Slider } from "components/Slider";
+import { useVolumeStore } from "store/volumeStore";
+import type { ColormapName } from "types";
 import {
   NoVolumeMessage,
   SectionTitle,

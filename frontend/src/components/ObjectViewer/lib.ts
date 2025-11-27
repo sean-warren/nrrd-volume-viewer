@@ -1,7 +1,7 @@
+import { loadVolume } from "lib/loaders/VolumeLoader";
+import { ensureError, logDebug, logError } from "lib/logger";
 import { useCallback, useEffect, useState } from "react";
-import { loadVolume } from "../../lib/loaders/VolumeLoader";
-import { ensureError, logDebug, logError } from "../../lib/logger";
-import { useVolumeStore } from "../../store/volumeStore";
+import { useVolumeStore } from "store/volumeStore";
 
 export function useLoadVolumeFromUrl(volumeUrl: string): {
   loading: boolean;

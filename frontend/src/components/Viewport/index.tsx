@@ -1,8 +1,8 @@
 import { TrackballControls } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { useVolumeStore } from "../../store/volumeStore";
-import { theme } from "../../styles/theme";
-import { VolumeRenderer } from "../VolumeRenderer";
+import { useVolumeStore } from "store/volumeStore";
+import { theme } from "styles/theme";
+import { VolumeRenderer } from "../ObjectViewer/renderers/VolumeRenderer";
 import { ViewportContainer } from "./styled";
 
 export function Viewport() {

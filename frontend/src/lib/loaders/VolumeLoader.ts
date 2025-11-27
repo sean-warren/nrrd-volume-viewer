@@ -1,3 +1,5 @@
+import { logDebug } from "lib/logger";
+import { defaultAppearance, generateVolumeId } from "store/volumeStore";
 import {
   ClampToEdgeWrapping,
   Data3DTexture,
@@ -5,9 +7,7 @@ import {
   RedFormat,
   UnsignedByteType,
 } from "three";
-import { defaultAppearance, generateVolumeId } from "../../store/volumeStore";
-import type { VolumeData, VolumeParser, VolumeState } from "../../types/volume";
-import { logDebug } from "../logger";
+import type { VolumeData, VolumeParser, VolumeState } from "types";
 import { NRRDParser } from "./NRRDParser";
 
 /** Registered parsers */

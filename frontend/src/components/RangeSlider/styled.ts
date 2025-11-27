@@ -1,5 +1,5 @@
 import styled from "styled-components";
-import { theme } from "../../styles/theme";
+import { theme } from "styles/theme";
 
 export const RangeSliderContainer = styled.div`
   margin-bottom: ${theme.spacing.md};
@@ -36,16 +36,26 @@ export const RangeTrackBackground = styled.div`
   border-radius: 2px;
 `;
 
-export const RangeTrackFill = styled.div<{ $left: number; $width: number }>`
+export const RangeTrackFill = styled.div.attrs<{
+  $left: number;
+  $width: number;
+}>((props) => ({
+  style: {
+    left: `${props.$left}%`,
+    width: `${props.$width}%`,
+  },
+}))`
   position: absolute;
   height: 4px;
   background: ${theme.colors.accent};
   border-radius: 2px;
-  left: ${(props) => props.$left}%;
-  width: ${(props) => props.$width}%;
 `;
 
-export const RangeHandle = styled.div<{ $position: number }>`
+export const RangeHandle = styled.div.attrs<{ $position: number }>((props) => ({
+  style: {
+    left: `${props.$position}%`,
+  },
+}))`
   position: absolute;
   width: 14px;
   height: 14px;
@@ -53,7 +63,6 @@ export const RangeHandle = styled.div<{ $position: number }>`
   border: 2px solid ${theme.colors.accent};
   border-radius: 50%;
   cursor: pointer;
-  left: ${(props) => props.$position}%;
   transform: translateX(-50%);
   z-index: 2;
 

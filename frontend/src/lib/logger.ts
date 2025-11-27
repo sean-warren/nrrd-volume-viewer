@@ -1,4 +1,5 @@
 const IS_DEBUG = import.meta.env.VITE_DEBUG === "true";
+
 export const logError = (...messages: Parameters<typeof console.error>) => {
   console.error(...messages);
 };

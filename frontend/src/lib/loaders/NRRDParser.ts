@@ -1,5 +1,5 @@
-import pako from 'pako';
-import type { VolumeData, VolumeParser } from '../../types/volume';
+import pako from "pako";
+import type { VolumeData, VolumeParser } from "types";
 
 interface NRRDHeader {
   type: string;
@@ -7,11 +7,11 @@ interface NRRDHeader {
   sizes: number[];
   spacings: number[];
   encoding: string;
-  endian: 'little' | 'big';
+  endian: "little" | "big";
 }
 
 export class NRRDParser implements VolumeParser {
-  readonly extensions = ['nrrd'] as const;
+  readonly extensions = ["nrrd"] as const;
 
   async parse(buffer: ArrayBuffer): Promise<VolumeData> {
     const bytes = new Uint8Array(buffer);
@@ -19,7 +19,7 @@ export class NRRDParser implements VolumeParser {
     // Find header/data separator (blank line)
     const headerEnd = this.findHeaderEnd(bytes);
     if (headerEnd === -1) {
-      throw new Error('Could not find NRRD header/data separator');
+      throw new Error("Could not find NRRD header/data separator");
     }
 
     // Parse header
@@ -29,9 +29,9 @@ export class NRRDParser implements VolumeParser {
 
     // Extract and decompress data
     let dataBytes = bytes.slice(headerEnd);
-    if (header.encoding === 'gzip' || header.encoding === 'gz') {
+    if (header.encoding === "gzip" || header.encoding === "gz") {
       dataBytes = pako.inflate(dataBytes);
-    } else if (header.encoding !== 'raw') {
+    } else if (header.encoding !== "raw") {
       throw new Error(`Unsupported NRRD encoding: ${header.encoding}`);
     }
 
@@ -86,40 +86,40 @@ export class NRRDParser implements VolumeParser {
   }
 
   private parseHeader(headerText: string): NRRDHeader {
-    const lines = headerText.split('\n');
+    const lines = headerText.split("\n");
     const header: Partial<NRRDHeader> = {
-      endian: 'little',
+      endian: "little",
       spacings: [1, 1, 1],
     };
 
     for (const line of lines) {
       const trimmed = line.trim();
-      if (!trimmed || trimmed.startsWith('#')) continue;
+      if (!trimmed || trimmed.startsWith("#")) continue;
 
-      const colonIndex = trimmed.indexOf(':');
+      const colonIndex = trimmed.indexOf(":");
       if (colonIndex === -1) continue;
 
       const key = trimmed.slice(0, colonIndex).trim().toLowerCase();
       const value = trimmed.slice(colonIndex + 1).trim();
 
       switch (key) {
-        case 'type':
+        case "type":
           header.type = value;
           break;
-        case 'dimension':
+        case "dimension":
           header.dimension = parseInt(value, 10);
           break;
-        case 'sizes':
+        case "sizes":
           header.sizes = value.split(/\s+/).map(Number);
           break;
-        case 'spacings':
-        case 'space directions': {
-          if (value.includes('(')) {
+        case "spacings":
+        case "space directions": {
+          if (value.includes("(")) {
             // Parse space directions format: (1,0,0) (0,1,0) (0,0,1)
             const matches = value.match(/\(([^)]+)\)/g);
             if (matches) {
               header.spacings = matches.map((m) => {
-                const nums = m.slice(1, -1).split(',').map(Number);
+                const nums = m.slice(1, -1).split(",").map(Number);
                 return Math.sqrt(nums.reduce((sum, n) => sum + n * n, 0));
               });
             }
@@ -128,20 +128,20 @@ export class NRRDParser implements VolumeParser {
           }
           break;
         }
-        case 'encoding':
+        case "encoding":
           header.encoding = value.toLowerCase();
           break;
-        case 'endian':
-          header.endian = value.toLowerCase() as 'little' | 'big';
+        case "endian":
+          header.endian = value.toLowerCase() as "little" | "big";
           break;
       }
     }
 
     // Validate required fields
-    if (!header.type) throw new Error('NRRD missing type field');
-    if (!header.dimension) throw new Error('NRRD missing dimension field');
-    if (!header.sizes) throw new Error('NRRD missing sizes field');
-    if (!header.encoding) throw new Error('NRRD missing encoding field');
+    if (!header.type) throw new Error("NRRD missing type field");
+    if (!header.dimension) throw new Error("NRRD missing dimension field");
+    if (!header.sizes) throw new Error("NRRD missing sizes field");
+    if (!header.encoding) throw new Error("NRRD missing encoding field");
 
     // Ensure spacings array matches dimensions
     while (header.spacings!.length < header.dimension) {
@@ -153,28 +153,28 @@ export class NRRDParser implements VolumeParser {
 
   private getBytesPerElement(type: string): number {
     switch (type) {
-      case 'uint8':
-      case 'int8':
-      case 'uchar':
-      case 'signed char':
-      case 'unsigned char':
+      case "uint8":
+      case "int8":
+      case "uchar":
+      case "signed char":
+      case "unsigned char":
         return 1;
-      case 'uint16':
-      case 'int16':
-      case 'short':
-      case 'unsigned short':
-      case 'ushort':
+      case "uint16":
+      case "int16":
+      case "short":
+      case "unsigned short":
+      case "ushort":
         return 2;
-      case 'uint32':
-      case 'int32':
-      case 'int':
-      case 'unsigned int':
+      case "uint32":
+      case "int32":
+      case "int":
+      case "unsigned int":
         return 4;
-      case 'float':
-      case 'float32':
+      case "float":
+      case "float32":
         return 4;
-      case 'double':
-      case 'float64':
+      case "double":
+      case "float64":
         return 8;
       default:
         throw new Error(`Unsupported NRRD type: ${type}`);
@@ -184,14 +184,14 @@ export class NRRDParser implements VolumeParser {
   private normalizeToUint8(
     buffer: ArrayBuffer,
     type: string,
-    endian: 'little' | 'big'
+    endian: "little" | "big"
   ): Uint8Array {
     // Fast path: uint8 data can be used directly
-    if (type === 'uint8' || type === 'uchar' || type === 'unsigned char') {
+    if (type === "uint8" || type === "uchar" || type === "unsigned char") {
       return new Uint8Array(buffer);
     }
 
-    const isLittleEndian = endian === 'little';
+    const isLittleEndian = endian === "little";
     const dataView = new DataView(buffer);
     const bytesPerElement = this.getBytesPerElement(type);
     const numElements = buffer.byteLength / bytesPerElement;
@@ -202,7 +202,12 @@ export class NRRDParser implements VolumeParser {
     let max = -Infinity;
 
     for (let i = 0; i < numElements; i++) {
-      const value = this.readValue(dataView, i * bytesPerElement, type, isLittleEndian);
+      const value = this.readValue(
+        dataView,
+        i * bytesPerElement,
+        type,
+        isLittleEndian
+      );
       if (value < min) min = value;
       if (value > max) max = value;
     }
@@ -214,7 +219,12 @@ export class NRRDParser implements VolumeParser {
     } else {
       const scale = 255 / range;
       for (let i = 0; i < numElements; i++) {
-        const value = this.readValue(dataView, i * bytesPerElement, type, isLittleEndian);
+        const value = this.readValue(
+          dataView,
+          i * bytesPerElement,
+          type,
+          isLittleEndian
+        );
         result[i] = Math.round((value - min) * scale);
       }
     }
@@ -231,31 +241,31 @@ export class NRRDParser implements VolumeParser {
     isLittleEndian: boolean
   ): number {
     switch (type) {
-      case 'uint8':
-      case 'uchar':
-      case 'unsigned char':
+      case "uint8":
+      case "uchar":
+      case "unsigned char":
         return dataView.getUint8(offset);
-      case 'int8':
-      case 'signed char':
+      case "int8":
+      case "signed char":
         return dataView.getInt8(offset);
-      case 'uint16':
-      case 'unsigned short':
-      case 'ushort':
+      case "uint16":
+      case "unsigned short":
+      case "ushort":
         return dataView.getUint16(offset, isLittleEndian);
-      case 'int16':
-      case 'short':
+      case "int16":
+      case "short":
         return dataView.getInt16(offset, isLittleEndian);
-      case 'uint32':
-      case 'unsigned int':
+      case "uint32":
+      case "unsigned int":
         return dataView.getUint32(offset, isLittleEndian);
-      case 'int32':
-      case 'int':
+      case "int32":
+      case "int":
         return dataView.getInt32(offset, isLittleEndian);
-      case 'float':
-      case 'float32':
+      case "float":
+      case "float32":
         return dataView.getFloat32(offset, isLittleEndian);
-      case 'double':
-      case 'float64':
+      case "double":
+      case "float64":
         return dataView.getFloat64(offset, isLittleEndian);
       default:
         throw new Error(`Unsupported NRRD type: ${type}`);

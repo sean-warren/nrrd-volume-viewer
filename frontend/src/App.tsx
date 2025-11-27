@@ -1,8 +1,8 @@
 import "./App.css";
-import { VolumeViewer } from "./components/VolumeViewer";
+import { ObjectViewer } from "./components/ObjectViewer";
 
 function App() {
-  return <VolumeViewer volumeUrl="/heavy-welk-shell.nrrd" />;
+  return <ObjectViewer volumeUrl="/heavy-welk-shell.nrrd" />;
 }
 
 export default App;
