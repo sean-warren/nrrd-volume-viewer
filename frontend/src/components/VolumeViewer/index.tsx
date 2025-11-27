@@ -1,4 +1,4 @@
-import { ControlsPanel } from "../controls/ControlsPanel";
+import { AttributePanel } from "../controls/AttributePanel";
 import { Viewport } from "../Viewport";
 import { useLoadVolumeFromUrl } from "./lib";
 import { Container, Overlay, ViewportWrapper } from "./styled";
@@ -12,7 +12,7 @@ export function VolumeViewer({ volumeUrl }: VolumeViewerProps) {
 
   return (
     <Container>
-      <ControlsPanel />
+      <AttributePanel />
 
       <ViewportWrapper>
         {loading && <Overlay>Loading volume...</Overlay>}
