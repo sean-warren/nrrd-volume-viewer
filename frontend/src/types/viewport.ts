@@ -4,6 +4,8 @@ export type ViewportId = string;
 
 export type JitterMethod = "none" | "wang_hash" | "ign" | "hybrid";
 
+export type StepSizeMultiplier = 0.25 | 0.5 | 1 | 2 | 4;
+
 export interface ViewportCamera {
   position: [number, number, number];
   target: [number, number, number];
@@ -12,6 +14,7 @@ export interface ViewportCamera {
 
 export interface RenderingSettings {
   jitterMethod: JitterMethod;
+  stepSizeMultiplier: StepSizeMultiplier;
 }
 
 export interface ViewportState {

@@ -37,6 +37,9 @@ export function VolumeMaterial({ volume }: { volume: VolumeState }) {
   const materialRef = useRef<ShaderMaterial>(null);
   const invalidate = useThree((s) => s.invalidate);
   const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
+  const stepSizeMultiplier = useVolumeStore(
+    (s) => s.renderingSettings.stepSizeMultiplier
+  );
 
   const { appearance } = volume;
 
@@ -64,9 +67,10 @@ export function VolumeMaterial({ volume }: { volume: VolumeState }) {
       uColorLUT: { value: null },
       uOpacityLUT: { value: null },
       uJitterMethod: { value: JITTER_METHOD_MAP[jitterMethod] },
+      uStepSizeMultiplier: { value: stepSizeMultiplier },
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only update when jitterMethod changes
-    [] // never add dependencies here
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uniforms object created once, values updated via effects
+    []
   );
 
   useEffect(() => {
@@ -100,6 +104,15 @@ export function VolumeMaterial({ volume }: { volume: VolumeState }) {
 
     invalidate();
   }, [jitterMethod, invalidate]);
+
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    mat.uniforms.uStepSizeMultiplier.value = stepSizeMultiplier;
+
+    invalidate();
+  }, [stepSizeMultiplier, invalidate]);
 
   return (
     <shaderMaterial

@@ -1,6 +1,7 @@
 import type {
   JitterMethod,
   RenderingSettings,
+  StepSizeMultiplier,
   ViewportId,
   ViewportState,
   VolumeAppearance,
@@ -38,6 +39,7 @@ interface VolumeStore {
 
   // Rendering settings actions
   setJitterMethod: (method: JitterMethod) => void;
+  setStepSizeMultiplier: (multiplier: StepSizeMultiplier) => void;
 }
 
 // Default appearance values
@@ -51,6 +53,7 @@ export const defaultAppearance: VolumeAppearance = {
 // Default rendering settings
 export const defaultRenderingSettings: RenderingSettings = {
   jitterMethod: "ign",
+  stepSizeMultiplier: 1,
 };
 
 export const generateVolumeId = (): VolumeId =>
@@ -122,5 +125,13 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
   setJitterMethod: (method) =>
     set((state) => ({
       renderingSettings: { ...state.renderingSettings, jitterMethod: method },
+    })),
+
+  setStepSizeMultiplier: (multiplier) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        stepSizeMultiplier: multiplier,
+      },
     })),
 }));

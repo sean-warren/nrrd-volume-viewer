@@ -1,5 +1,5 @@
 import { useVolumeStore } from "store/volumeStore";
-import type { JitterMethod } from "types";
+import type { JitterMethod, StepSizeMultiplier } from "types";
 import {
   SectionTitle,
   Select,
@@ -14,13 +14,41 @@ const JITTER_OPTIONS: { value: JitterMethod; label: string }[] = [
   { value: "hybrid", label: "Hybrid" },
 ];
 
+const STEP_SIZE_OPTIONS: { value: StepSizeMultiplier; label: string }[] = [
+  { value: 0.25, label: "0.25 (Highest Quality)" },
+  { value: 0.5, label: "0.5" },
+  { value: 1, label: "1 (Default)" },
+  { value: 2, label: "2" },
+  { value: 4, label: "4 (Fastest)" },
+];
+
 export function RenderingControls() {
   const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
   const setJitterMethod = useVolumeStore((s) => s.setJitterMethod);
+  const stepSizeMultiplier = useVolumeStore(
+    (s) => s.renderingSettings.stepSizeMultiplier
+  );
+  const setStepSizeMultiplier = useVolumeStore((s) => s.setStepSizeMultiplier);
 
   return (
     <div>
       <SectionTitle>Rendering</SectionTitle>
+
+      <SelectContainer>
+        <SelectLabel>Step Size (voxels)</SelectLabel>
+        <Select
+          value={stepSizeMultiplier}
+          onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+            setStepSizeMultiplier(Number(e.target.value) as StepSizeMultiplier)
+          }
+        >
+          {STEP_SIZE_OPTIONS.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </Select>
+      </SelectContainer>
 
       <SelectContainer>
         <SelectLabel>Jitter Method</SelectLabel>

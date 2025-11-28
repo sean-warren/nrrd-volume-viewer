@@ -56,6 +56,10 @@ uniform sampler2D uOpacityLUT;
 // 0 = none, 1 = Wang hash, 2 = IGN (Interleaved Gradient Noise), 3 = hybrid
 uniform int uJitterMethod;
 
+// Step size multiplier for quality/performance tradeoff
+// Lower = more samples, higher quality, slower. Higher = fewer samples, faster.
+uniform float uStepSizeMultiplier;
+
 // ============================================================================
 // VARYINGS (from vertex shader)
 // ============================================================================
@@ -202,8 +206,9 @@ void main() {
   // Base step size: 1/maxDim means one step per voxel (in normalized coords)
   float dtBase = 1.0 / maxDim;
 
-  // Actual step size (could be scaled for quality/performance tradeoff)
-  float dt = dtBase;
+  // Actual step size scaled by multiplier for quality/performance tradeoff
+  // Lower multiplier = more samples (higher quality), higher = fewer samples (faster)
+  float dt = dtBase * uStepSizeMultiplier;
 
   // ----------------------------------------
   // Apply jitter to reduce banding artifacts
@@ -224,10 +229,11 @@ void main() {
   // Current position along the ray (parametric distance from origin)
   float t = tStart;
 
+  int maxSteps = int(floor(2048.0 / uStepSizeMultiplier));
   // Main ray marching loop
   // Note: GLSL requires constant loop bounds, so we use 1024 as max
   // and break early based on actual conditions
-  for (int i = 0; i < 2048; i++) {
+  for (int i = 0; i < maxSteps; i++) {
     // Exit conditions:
     // 1. Exited the volume (ray passed through)
     if (t >= tEnd) break;
