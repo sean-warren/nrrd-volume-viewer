@@ -1,6 +1,6 @@
-import { LUT_SIZE } from "lib/volumeShader";
 import { describe, expect, it } from "vitest";
-import { COLORMAPS } from ".";
+import { COLORMAPS } from "./colormaps";
+import { LUT_SIZE } from "./lib";
 
 describe("transferFunction", () => {
   it("should create a DataTexture with correct dimensions", () => {

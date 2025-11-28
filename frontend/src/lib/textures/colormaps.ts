@@ -1,37 +1,5 @@
-import { LUT_SIZE } from "lib/volumeShader";
-import {
-  ClampToEdgeWrapping,
-  DataTexture,
-  LinearFilter,
-  RGBAFormat,
-  UnsignedByteType,
-} from "three";
-
-/**
- * Creates a 1x256 DataTexture for use as a lookup table (LUT).
- * Only accepts Uint8Array data of length LUT_SIZE * 4.
- */
-function createRGBALUTTexture(data: Uint8Array): DataTexture {
-  if (data.length !== 256 * 4) {
-    throw new Error("Data must be a Uint8Array of length 256 * 4");
-  }
-  const texture = new DataTexture(
-    data,
-    LUT_SIZE,
-    1,
-    RGBAFormat,
-    UnsignedByteType
-  );
-  texture.minFilter = LinearFilter;
-  texture.magFilter = LinearFilter;
-  texture.wrapS = ClampToEdgeWrapping;
-  texture.wrapT = ClampToEdgeWrapping;
-  texture.needsUpdate = true;
-  return texture;
-}
-
-const clampByte = (v: number): number =>
-  Math.max(0, Math.min(255, Math.round(v)));
+import { DataTexture } from "three";
+import { clampByte, createRGBALUTTexture, LUT_SIZE } from "./lib";
 
 const grayscale = (): DataTexture => {
   const data = new Uint8Array(LUT_SIZE * 4);
