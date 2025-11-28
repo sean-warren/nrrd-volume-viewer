@@ -1,8 +1,9 @@
-import { TrackballControls } from "@react-three/drei";
+import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
 import { useVolumeStore } from "store/volumeStore";
 import { theme } from "styles/theme";
 import { VolumeRenderer } from "../ObjectViewer/renderers/VolumeRenderer";
+import { Controls } from "./Controls";
 import { ViewportContainer } from "./styled";
 
 export function Viewport() {
@@ -10,6 +11,7 @@ export function Viewport() {
 
   return (
     <ViewportContainer>
+      <Stats />
       <Canvas
         camera={{
           position: [0, 0, 2],
@@ -18,16 +20,11 @@ export function Viewport() {
           far: 100,
         }}
         gl={{ antialias: true }}
+        frameloop="demand"
       >
         <color attach="background" args={[theme.colors.background]} />
 
-        <TrackballControls
-          rotateSpeed={5}
-          zoomSpeed={3}
-          panSpeed={1}
-          minDistance={0.1}
-          maxDistance={10}
-        />
+        <Controls />
 
         {activeVolumeId && <VolumeRenderer volumeId={activeVolumeId} />}
       </Canvas>
