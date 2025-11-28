@@ -5,8 +5,15 @@ import { volumeFragmentShader, volumeVertexShader } from "lib/volumeShader";
 import { useEffect, useMemo, useRef } from "react";
 import { useVolumeStore } from "store/volumeStore";
 import { BoxGeometry, DoubleSide, ShaderMaterial, Vector3 } from "three";
-import type { VolumeId, VolumeState } from "types";
+import type { JitterMethod, VolumeId, VolumeState } from "types";
 import { getVolumeScale } from "./lib";
+
+const JITTER_METHOD_MAP: Record<JitterMethod, number> = {
+  none: 0,
+  wang_hash: 1,
+  ign: 2,
+  hybrid: 3,
+};
 
 const UNIT_CUBE_GEOMETRY = new BoxGeometry(1, 1, 1);
 
@@ -29,6 +36,7 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
 export function VolumeMaterial({ volume }: { volume: VolumeState }) {
   const materialRef = useRef<ShaderMaterial>(null);
   const invalidate = useThree((s) => s.invalidate);
+  const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
 
   const { appearance } = volume;
 
@@ -55,7 +63,9 @@ export function VolumeMaterial({ volume }: { volume: VolumeState }) {
       uWindowMax: { value: 1 },
       uColorLUT: { value: null },
       uOpacityLUT: { value: null },
+      uJitterMethod: { value: JITTER_METHOD_MAP[jitterMethod] },
     }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only update when jitterMethod changes
     [] // never add dependencies here
   );
 
@@ -81,6 +91,15 @@ export function VolumeMaterial({ volume }: { volume: VolumeState }) {
 
     invalidate();
   }, [volume.texture, volume.shape, invalidate]);
+
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    mat.uniforms.uJitterMethod.value = JITTER_METHOD_MAP[jitterMethod];
+
+    invalidate();
+  }, [jitterMethod, invalidate]);
 
   return (
     <shaderMaterial

@@ -1,4 +1,6 @@
 import type {
+  JitterMethod,
+  RenderingSettings,
   ViewportId,
   ViewportState,
   VolumeAppearance,
@@ -11,6 +13,9 @@ interface VolumeStore {
   // Entity collections
   volumes: Record<VolumeId, VolumeState>;
   viewports: Record<ViewportId, ViewportState>;
+
+  // Global rendering settings
+  renderingSettings: RenderingSettings;
 
   // Active selections
   activeVolumeId: VolumeId | null;
@@ -30,6 +35,9 @@ interface VolumeStore {
   addViewport: (viewport: ViewportState) => void;
   updateViewport: (id: ViewportId, partial: Partial<ViewportState>) => void;
   setActiveViewport: (id: ViewportId | null) => void;
+
+  // Rendering settings actions
+  setJitterMethod: (method: JitterMethod) => void;
 }
 
 // Default appearance values
@@ -38,6 +46,11 @@ export const defaultAppearance: VolumeAppearance = {
   rangeMapMin: 0.0,
   rangeMapMax: 1.0,
   colormap: "grayscale",
+};
+
+// Default rendering settings
+export const defaultRenderingSettings: RenderingSettings = {
+  jitterMethod: "ign",
 };
 
 export const generateVolumeId = (): VolumeId =>
@@ -49,6 +62,7 @@ export const generateViewportId = (): ViewportId =>
 export const useVolumeStore = create<VolumeStore>((set) => ({
   volumes: {},
   viewports: {},
+  renderingSettings: defaultRenderingSettings,
   activeVolumeId: null,
   activeViewportId: null,
 
@@ -104,4 +118,9 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
     })),
 
   setActiveViewport: (id) => set({ activeViewportId: id }),
+
+  setJitterMethod: (method) =>
+    set((state) => ({
+      renderingSettings: { ...state.renderingSettings, jitterMethod: method },
+    })),
 }));

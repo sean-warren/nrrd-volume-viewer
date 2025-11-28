@@ -19,6 +19,7 @@ export function Viewport() {
           near: 0.01,
           far: 100,
         }}
+        dpr={[1, 2]}
         gl={{ antialias: true }}
         frameloop="demand"
       >

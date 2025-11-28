@@ -11,8 +11,8 @@ export function Controls() {
     <TrackballControls
       makeDefault
       rotateSpeed={5}
-      zoomSpeed={3}
-      panSpeed={1}
+      zoomSpeed={1}
+      panSpeed={0.5}
       minDistance={0.1}
       maxDistance={10}
       onStart={() => setFrameloop("always")}

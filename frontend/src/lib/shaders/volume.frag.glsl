@@ -52,6 +52,10 @@ uniform sampler2D uColorLUT;
 // 1D lookup table (256x1 texture) mapping normalized density [0,1] to opacity
 uniform sampler2D uOpacityLUT;
 
+// Jitter method for reducing banding artifacts
+// 0 = none, 1 = Wang hash, 2 = IGN (Interleaved Gradient Noise), 3 = hybrid
+uniform int uJitterMethod;
+
 // ============================================================================
 // VARYINGS (from vertex shader)
 // ============================================================================
@@ -105,6 +109,61 @@ vec2 intersectBox(vec3 rayOrigin, vec3 rayDir, vec3 boxMin, vec3 boxMax) {
 }
 
 // ============================================================================
+// JITTERING FUNCTIONS
+// ============================================================================
+
+/**
+ * Converts 2D screen coordinates to a seed for Wang hash.
+ */
+float wangHashJitter(vec2 fragCoord) {
+  uint seed = uint(fragCoord.x) + uint(fragCoord.y) * 8192u;
+  seed = (seed ^ 61u) ^ (seed >> 16u);
+  seed *= 9u;
+  seed = seed ^ (seed >> 4u);
+  seed *= 0x27d4eb2du;
+  seed = seed ^ (seed >> 15u);
+  return float(seed) / 4294967295.0;
+}
+
+/**
+ * Interleaved Gradient Noise (IGN) by Jorge Jimenez.
+ * Produces a well-distributed noise pattern that's less structured
+ * than simple hash functions. Good for temporal stability.
+ * Returns a value in [0, 1].
+ */
+float interleavedGradientNoise(vec2 fragCoord) {
+  vec3 magic = vec3(0.06711056, 0.00583715, 52.9829189);
+  return fract(magic.z * fract(dot(fragCoord, magic.xy)));
+}
+
+/**
+ * Hybrid jitter combining Wang hash and IGN.
+ * Wang hash provides good randomness, IGN provides good distribution.
+ * The combination reduces both structured patterns and clustering.
+ */
+float hybridJitter(vec2 fragCoord) {
+  float wang = wangHashJitter(fragCoord);
+  float ign = interleavedGradientNoise(fragCoord);
+  // Mix both sources - IGN for base, Wang for variation
+  return fract(ign + wang * 0.5);
+}
+
+/**
+ * Get jitter value based on selected method.
+ * Returns a value in [0, 1] to offset the ray start position.
+ */
+float getJitter(vec2 fragCoord, int method) {
+  if (method == 1) {
+    return wangHashJitter(fragCoord);
+  } else if (method == 2) {
+    return interleavedGradientNoise(fragCoord);
+  } else if (method == 3) {
+    return hybridJitter(fragCoord);
+  }
+  return 0.0;
+}
+
+// ============================================================================
 // MAIN
 // ============================================================================
 
@@ -145,6 +204,15 @@ void main() {
 
   // Actual step size (could be scaled for quality/performance tradeoff)
   float dt = dtBase;
+
+  // ----------------------------------------
+  // Apply jitter to reduce banding artifacts
+  // ----------------------------------------
+  // Jittering offsets the ray start by a random fraction of the step size.
+  // This breaks up the regular sampling pattern that causes visible parallel planes,
+  // converting structured aliasing into less noticeable noise.
+  float jitter = getJitter(gl_FragCoord.xy, uJitterMethod);
+  tStart += jitter * dt;
 
   // ----------------------------------------
   // Ray marching loop with front-to-back compositing
