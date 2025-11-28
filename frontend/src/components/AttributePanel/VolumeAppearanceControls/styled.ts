@@ -43,3 +43,23 @@ export const Select = styled.select`
     border-color: ${theme.colors.accent};
   }
 `;
+
+export const CheckboxContainer = styled.label`
+  display: flex;
+  align-items: center;
+  gap: ${theme.spacing.sm};
+  margin-bottom: ${theme.spacing.md};
+  cursor: pointer;
+`;
+
+export const Checkbox = styled.input`
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: ${theme.colors.accent};
+`;
+
+export const CheckboxLabel = styled.span`
+  color: ${theme.colors.textSecondary};
+  font-size: ${theme.fontSize.sm};
+`;

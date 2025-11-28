@@ -33,13 +33,25 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
   );
 }
 
+const INTERACTION_QUALITY = 4;
+
 export function VolumeMaterial({ volume }: { volume: VolumeState }) {
   const materialRef = useRef<ShaderMaterial>(null);
   const invalidate = useThree((s) => s.invalidate);
   const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
-  const stepSizeMultiplier = useVolumeStore(
+  const baseStepSizeMultiplier = useVolumeStore(
     (s) => s.renderingSettings.stepSizeMultiplier
   );
+  const adaptiveQuality = useVolumeStore(
+    (s) => s.renderingSettings.adaptiveQuality
+  );
+  const isInteracting = useVolumeStore((s) => s.isInteracting);
+
+  // Use degraded quality (larger step size) during camera interaction if enabled
+  const stepSizeMultiplier =
+    adaptiveQuality && isInteracting
+      ? INTERACTION_QUALITY
+      : baseStepSizeMultiplier;
 
   const { appearance } = volume;
 

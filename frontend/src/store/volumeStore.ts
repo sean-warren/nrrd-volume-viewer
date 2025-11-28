@@ -18,6 +18,9 @@ interface VolumeStore {
   // Global rendering settings
   renderingSettings: RenderingSettings;
 
+  // Interaction state (for quality degradation during camera movement)
+  isInteracting: boolean;
+
   // Active selections
   activeVolumeId: VolumeId | null;
   activeViewportId: ViewportId | null;
@@ -40,6 +43,8 @@ interface VolumeStore {
   // Rendering settings actions
   setJitterMethod: (method: JitterMethod) => void;
   setStepSizeMultiplier: (multiplier: StepSizeMultiplier) => void;
+  setAdaptiveQuality: (enabled: boolean) => void;
+  setIsInteracting: (isInteracting: boolean) => void;
 }
 
 // Default appearance values
@@ -54,6 +59,7 @@ export const defaultAppearance: VolumeAppearance = {
 export const defaultRenderingSettings: RenderingSettings = {
   jitterMethod: "ign",
   stepSizeMultiplier: 1,
+  adaptiveQuality: true,
 };
 
 export const generateVolumeId = (): VolumeId =>
@@ -66,6 +72,7 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
   volumes: {},
   viewports: {},
   renderingSettings: defaultRenderingSettings,
+  isInteracting: false,
   activeVolumeId: null,
   activeViewportId: null,
 
@@ -134,4 +141,14 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
         stepSizeMultiplier: multiplier,
       },
     })),
+
+  setAdaptiveQuality: (enabled) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        adaptiveQuality: enabled,
+      },
+    })),
+
+  setIsInteracting: (isInteracting) => set({ isInteracting }),
 }));

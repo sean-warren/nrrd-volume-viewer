@@ -1,6 +1,9 @@
 import { useVolumeStore } from "store/volumeStore";
 import type { JitterMethod, StepSizeMultiplier } from "types";
 import {
+  Checkbox,
+  CheckboxContainer,
+  CheckboxLabel,
   SectionTitle,
   Select,
   SelectContainer,
@@ -29,6 +32,10 @@ export function RenderingControls() {
     (s) => s.renderingSettings.stepSizeMultiplier
   );
   const setStepSizeMultiplier = useVolumeStore((s) => s.setStepSizeMultiplier);
+  const adaptiveQuality = useVolumeStore(
+    (s) => s.renderingSettings.adaptiveQuality
+  );
+  const setAdaptiveQuality = useVolumeStore((s) => s.setAdaptiveQuality);
 
   return (
     <div>
@@ -65,6 +72,17 @@ export function RenderingControls() {
           ))}
         </Select>
       </SelectContainer>
+
+      <CheckboxContainer>
+        <Checkbox
+          type="checkbox"
+          checked={adaptiveQuality}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+            setAdaptiveQuality(e.target.checked)
+          }
+        />
+        <CheckboxLabel>Adaptive quality during interaction</CheckboxLabel>
+      </CheckboxContainer>
     </div>
   );
 }

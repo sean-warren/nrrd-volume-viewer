@@ -15,6 +15,7 @@ export interface ViewportCamera {
 export interface RenderingSettings {
   jitterMethod: JitterMethod;
   stepSizeMultiplier: StepSizeMultiplier;
+  adaptiveQuality: boolean;
 }
 
 export interface ViewportState {
