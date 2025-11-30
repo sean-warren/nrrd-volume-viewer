@@ -1,8 +1,17 @@
-import type { Data3DTexture } from "three";
 import type { ColormapName } from "lib/textures/colormaps";
+import type { Data3DTexture, WebGLRenderTarget } from "three";
 export type { ColormapName };
 
 export type VolumeId = string;
+
+export interface OccupancyGridState {
+  /** 2D texture storing min/max per macrocell (R=min, G=max) */
+  texture: WebGLRenderTarget;
+  /** Grid dimensions [x, y, z] in macrocells */
+  gridDims: [number, number, number];
+  /** Voxels per macrocell in each dimension */
+  macroSize: number;
+}
 
 export interface VolumeData {
   /** Voxel intensities as bytes (0-255) */
@@ -34,4 +43,6 @@ export interface VolumeState {
   shape: [number, number, number];
   voxelSize: number;
   appearance: VolumeAppearance;
+  /** Precomputed min/max grid for empty-space skipping */
+  occupancyGrid?: OccupancyGridState;
 }

@@ -41,10 +41,16 @@ export function RenderingControls() {
     (s) => s.renderingSettings.adaptiveQuality
   );
   const setAdaptiveQuality = useVolumeStore((s) => s.setAdaptiveQuality);
-  const volumeFilter = useVolumeStore(
-    (s) => s.renderingSettings.volumeFilter
-  );
+  const volumeFilter = useVolumeStore((s) => s.renderingSettings.volumeFilter);
   const setVolumeFilter = useVolumeStore((s) => s.setVolumeFilter);
+  const occupancySkipping = useVolumeStore(
+    (s) => s.renderingSettings.occupancySkipping
+  );
+  const setOccupancySkipping = useVolumeStore((s) => s.setOccupancySkipping);
+  const occupancyDebugMode = useVolumeStore(
+    (s) => s.renderingSettings.occupancyDebugMode
+  );
+  const setOccupancyDebugMode = useVolumeStore((s) => s.setOccupancyDebugMode);
 
   return (
     <div>
@@ -54,7 +60,7 @@ export function RenderingControls() {
         <SelectLabel>Step Size (voxels)</SelectLabel>
         <Select
           value={stepSizeMultiplier}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
+          onChange={(e) =>
             setStepSizeMultiplier(Number(e.target.value) as StepSizeMultiplier)
           }
         >
@@ -70,9 +76,7 @@ export function RenderingControls() {
         <SelectLabel>Jitter Method</SelectLabel>
         <Select
           value={jitterMethod}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-            setJitterMethod(e.target.value as JitterMethod)
-          }
+          onChange={(e) => setJitterMethod(e.target.value as JitterMethod)}
         >
           {JITTER_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -86,9 +90,7 @@ export function RenderingControls() {
         <SelectLabel>Volume Filter</SelectLabel>
         <Select
           value={volumeFilter}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-            setVolumeFilter(e.target.value as VolumeFilter)
-          }
+          onChange={(e) => setVolumeFilter(e.target.value as VolumeFilter)}
         >
           {VOLUME_FILTER_OPTIONS.map((option) => (
             <option key={option.value} value={option.value}>
@@ -102,12 +104,30 @@ export function RenderingControls() {
         <Checkbox
           type="checkbox"
           checked={adaptiveQuality}
-          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-            setAdaptiveQuality(e.target.checked)
-          }
+          onChange={(e) => setAdaptiveQuality(e.target.checked)}
         />
         <CheckboxLabel>Adaptive quality during interaction</CheckboxLabel>
       </CheckboxContainer>
+
+      <CheckboxContainer>
+        <Checkbox
+          type="checkbox"
+          checked={occupancySkipping}
+          onChange={(e) => setOccupancySkipping(e.target.checked)}
+        />
+        <CheckboxLabel>Empty-space skipping</CheckboxLabel>
+      </CheckboxContainer>
+
+      {occupancySkipping && (
+        <CheckboxContainer>
+          <Checkbox
+            type="checkbox"
+            checked={occupancyDebugMode}
+            onChange={(e) => setOccupancyDebugMode(e.target.checked)}
+          />
+          <CheckboxLabel>Show occupancy grid debug</CheckboxLabel>
+        </CheckboxContainer>
+      )}
     </div>
   );
 }

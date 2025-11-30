@@ -1,4 +1,5 @@
 import { useThree } from "@react-three/fiber";
+import { DEFAULT_MACRO_SIZE } from "lib/occupancyGrid";
 import { createTransferFunctionTexture } from "lib/transferFunction";
 import { volumeFragmentShader, volumeVertexShader } from "lib/volumeShader";
 import { useEffect, useMemo, useRef } from "react";
@@ -51,6 +52,12 @@ export function VolumeMaterial({ volume }: Props) {
     (s) => s.renderingSettings.adaptiveQuality
   );
   const volumeFilter = useVolumeStore((s) => s.renderingSettings.volumeFilter);
+  const occupancySkipping = useVolumeStore(
+    (s) => s.renderingSettings.occupancySkipping
+  );
+  const occupancyDebugMode = useVolumeStore(
+    (s) => s.renderingSettings.occupancyDebugMode
+  );
   const isInteracting = useVolumeStore((s) => s.isInteracting);
 
   const stepSizeMultiplier =
@@ -81,11 +88,17 @@ export function VolumeMaterial({ volume }: Props) {
     () => ({
       uVolume: { value: null },
       uVolumeSize: { value: new Vector3() },
-      uWindowMin: { value: 0 },
-      uWindowMax: { value: 1 },
+      uRangeMin: { value: 0 },
+      uRangeMax: { value: 1 },
       uTransferFunction: { value: null },
       uJitterMethod: { value: JITTER_METHOD_MAP[jitterMethod] },
       uStepSizeMultiplier: { value: stepSizeMultiplier },
+      // Occupancy grid uniforms for empty-space skipping
+      uOccupancyGrid: { value: null },
+      uOccupancyGridDims: { value: new Vector3() },
+      uMacroSize: { value: DEFAULT_MACRO_SIZE },
+      uUseOccupancyGrid: { value: false },
+      uOccupancyDebugMode: { value: 0 },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- uniforms object created once, values updated via effects
     []
@@ -95,8 +108,8 @@ export function VolumeMaterial({ volume }: Props) {
     const mat = materialRef.current;
     if (!mat) return;
 
-    mat.uniforms.uWindowMin.value = rangeMin;
-    mat.uniforms.uWindowMax.value = rangeMax;
+    mat.uniforms.uRangeMin.value = rangeMin;
+    mat.uniforms.uRangeMax.value = rangeMax;
     mat.uniforms.uTransferFunction.value = transferFunctionTexture;
 
     invalidate();
@@ -140,6 +153,34 @@ export function VolumeMaterial({ volume }: Props) {
 
     invalidate();
   }, [stepSizeMultiplier, invalidate]);
+
+  // Update occupancy grid uniforms
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    const grid = volume.occupancyGrid;
+    if (grid && occupancySkipping) {
+      mat.uniforms.uOccupancyGrid.value = grid.texture.texture;
+      mat.uniforms.uOccupancyGridDims.value.set(...grid.gridDims);
+      mat.uniforms.uMacroSize.value = grid.macroSize;
+      mat.uniforms.uUseOccupancyGrid.value = true;
+    } else {
+      mat.uniforms.uUseOccupancyGrid.value = false;
+    }
+
+    invalidate();
+  }, [volume.occupancyGrid, occupancySkipping, invalidate]);
+
+  // Update occupancy debug mode
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    mat.uniforms.uOccupancyDebugMode.value = occupancyDebugMode ? 1 : 0;
+
+    invalidate();
+  }, [occupancyDebugMode, invalidate]);
 
   return (
     <shaderMaterial

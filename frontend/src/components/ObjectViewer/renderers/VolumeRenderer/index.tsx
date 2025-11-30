@@ -1,7 +1,12 @@
-import { useMemo } from "react";
+import { useThree } from "@react-three/fiber";
+import {
+  buildOccupancyGrid,
+  disposeOccupancyGrid,
+} from "lib/occupancyGrid";
+import { useEffect, useMemo, useRef } from "react";
 import { useVolumeStore } from "store/volumeStore";
 import { BoxGeometry } from "three";
-import type { VolumeId } from "types";
+import type { OccupancyGridState, VolumeId } from "types";
 import { getVolumeScale } from "./lib";
 import { VolumeMaterial } from "./VolumeMaterial";
 
@@ -13,8 +18,41 @@ interface VolumeRendererProps {
 
 export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
   const volume = useVolumeStore((state) => state.volumes[volumeId]);
+  const updateVolume = useVolumeStore((state) => state.updateVolume);
+  const gl = useThree((state) => state.gl);
+  const invalidate = useThree((state) => state.invalidate);
+
+  // Track the current occupancy grid for cleanup
+  const occupancyGridRef = useRef<OccupancyGridState | null>(null);
 
   const volumeScale = useMemo(() => getVolumeScale(volume), [volume]);
+
+  // Build occupancy grid when volume texture is available
+  useEffect(() => {
+    if (!volume.texture) return;
+
+    // Dispose previous grid if it exists
+    if (occupancyGridRef.current) {
+      disposeOccupancyGrid(occupancyGridRef.current);
+    }
+
+    // Build new occupancy grid
+    const grid = buildOccupancyGrid(volume.texture, volume.shape, gl);
+    occupancyGridRef.current = grid;
+
+    // Update volume state with the new grid
+    updateVolume(volumeId, { occupancyGrid: grid });
+
+    invalidate();
+
+    // Cleanup on unmount or when dependencies change
+    return () => {
+      if (occupancyGridRef.current) {
+        disposeOccupancyGrid(occupancyGridRef.current);
+        occupancyGridRef.current = null;
+      }
+    };
+  }, [volume.texture, volume.shape, volumeId, gl, updateVolume, invalidate]);
 
   return (
     <mesh geometry={UNIT_CUBE_GEOMETRY} scale={volumeScale}>

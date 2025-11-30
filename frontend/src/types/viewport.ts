@@ -19,6 +19,8 @@ export interface RenderingSettings {
   stepSizeMultiplier: StepSizeMultiplier;
   adaptiveQuality: boolean;
   volumeFilter: VolumeFilter;
+  occupancySkipping: boolean;
+  occupancyDebugMode: boolean;
 }
 
 export interface ViewportState {

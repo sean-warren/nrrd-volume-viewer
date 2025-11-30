@@ -46,6 +46,8 @@ interface VolumeStore {
   setStepSizeMultiplier: (multiplier: StepSizeMultiplier) => void;
   setAdaptiveQuality: (enabled: boolean) => void;
   setVolumeFilter: (filter: VolumeFilter) => void;
+  setOccupancySkipping: (enabled: boolean) => void;
+  setOccupancyDebugMode: (enabled: boolean) => void;
   setIsInteracting: (isInteracting: boolean) => void;
 }
 
@@ -61,6 +63,8 @@ export const defaultRenderingSettings: RenderingSettings = {
   stepSizeMultiplier: 1,
   adaptiveQuality: true,
   volumeFilter: "linear",
+  occupancySkipping: true,
+  occupancyDebugMode: false,
 };
 
 export const generateVolumeId = (): VolumeId =>
@@ -156,6 +160,22 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
       renderingSettings: {
         ...state.renderingSettings,
         volumeFilter: filter,
+      },
+    })),
+
+  setOccupancySkipping: (enabled) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        occupancySkipping: enabled,
+      },
+    })),
+
+  setOccupancyDebugMode: (enabled) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        occupancyDebugMode: enabled,
       },
     })),
 

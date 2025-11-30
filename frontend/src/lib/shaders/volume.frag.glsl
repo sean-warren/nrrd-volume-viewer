@@ -29,6 +29,13 @@ const float EARLY_TERMINATION_THRESHOLD = 0.98;
 // Helps with depth sorting and avoids rendering nearly-invisible fragments.
 const float MIN_ALPHA_THRESHOLD = 0.005;
 
+// Debug visualization: distance from cell edge to draw grid lines (in cell-local [0,1] space)
+const float DEBUG_EDGE_THRESHOLD = 0.05;
+
+// Debug visualization: opacity for skipped vs sampled cell grid lines
+const float DEBUG_ALPHA_SKIP = 0.02;
+const float DEBUG_ALPHA_SAMPLE = 0.06;
+
 // ============================================================================
 // UNIFORMS
 // ============================================================================
@@ -40,10 +47,9 @@ uniform sampler3D uVolume;
 // Used to calculate appropriate step size for ray marching
 uniform vec3 uVolumeSize;
 
-// Window/level controls for mapping density to display range
-// Values below uWindowMin map to 0, above uWindowMax map to 1
-uniform float uWindowMin;
-uniform float uWindowMax;
+// Transfer function range: density values outside [uRangeMin, uRangeMax] are transparent
+uniform float uRangeMin;
+uniform float uRangeMax;
 
 // 1D lookup table (256x1 texture) mapping normalized density [0,1] to RGBA
 // RGB = color, A = opacity
@@ -56,6 +62,26 @@ uniform int uJitterMethod;
 // Step size multiplier for quality/performance tradeoff
 // Lower = more samples, higher quality, slower. Higher = fewer samples, faster.
 uniform float uStepSizeMultiplier;
+
+// ============================================================================
+// OCCUPANCY GRID UNIFORMS (empty-space skipping)
+// ============================================================================
+
+// 2D texture storing min/max density per macrocell (R=min, G=max)
+// 3D grid flattened: height = gridDims.y * gridDims.z
+uniform sampler2D uOccupancyGrid;
+
+// Grid dimensions in macrocells [x, y, z]
+uniform vec3 uOccupancyGridDims;
+
+// Voxels per macrocell in each dimension
+uniform float uMacroSize;
+
+// Whether to use occupancy grid for empty-space skipping
+uniform bool uUseOccupancyGrid;
+
+// Debug mode: 0 = off, 1 = show skipped cells (red) and unskipped cells (green)
+uniform int uOccupancyDebugMode;
 
 // ============================================================================
 // VARYINGS (from vertex shader)
@@ -164,6 +190,65 @@ float getJitter(vec2 fragCoord, int method) {
 }
 
 // ============================================================================
+// OCCUPANCY GRID FUNCTIONS
+// ============================================================================
+
+/**
+ * Sample the occupancy grid to get min/max density for a macrocell.
+ *
+ * @param cellCoord - Integer cell coordinates [0, gridDims)
+ * @return vec2(min, max) density values in this cell
+ */
+vec2 sampleOccupancyGrid(ivec3 cellCoord) {
+  // Clamp to valid range
+  cellCoord = clamp(cellCoord, ivec3(0), ivec3(uOccupancyGridDims) - 1);
+
+  // Map 3D cell to 2D texture coordinate
+  // Layout: width = gridDims.x, height = gridDims.y * gridDims.z
+  // pixel (px, py) = (cx, cy + cz * gridDims.y)
+  float px = float(cellCoord.x) + 0.5;
+  float py = float(cellCoord.y) + float(cellCoord.z) * uOccupancyGridDims.y + 0.5;
+
+  vec2 uv = vec2(px / uOccupancyGridDims.x, py / (uOccupancyGridDims.y * uOccupancyGridDims.z));
+
+  return texture(uOccupancyGrid, uv).rg;
+}
+
+/**
+ * Compute the t value where the ray exits the current macrocell.
+ *
+ * @param pos - Current position in local space [-0.5, 0.5]
+ * @param rayDir - Ray direction
+ * @param cellSize - Size of one macrocell in local space
+ * @return t value to add to reach next cell boundary
+ */
+float computeCellExitT(vec3 pos, vec3 rayDir, vec3 cellSize) {
+  // Convert to texture space [0, 1]
+  vec3 texPos = pos + 0.5;
+
+  // Current cell indices
+  vec3 cell = floor(texPos / cellSize);
+
+  // Cell boundaries in texture space
+  vec3 cellMin = cell * cellSize;
+  vec3 cellMax = (cell + 1.0) * cellSize;
+
+  // Distance to each boundary
+  vec3 invDir = 1.0 / rayDir;
+  vec3 tMin = (cellMin - texPos) * invDir;
+  vec3 tMax = (cellMax - texPos) * invDir;
+
+  // We want the exit distance (positive direction)
+  vec3 tExit = mix(tMin, tMax, step(0.0, rayDir));
+
+  // Take the minimum positive exit distance
+  float tCell = min(min(tExit.x, tExit.y), tExit.z);
+
+  // Add small epsilon to ensure we cross the boundary
+  return max(tCell, 0.0) + 0.0001;
+}
+
+// ============================================================================
 // MAIN
 // ============================================================================
 
@@ -222,6 +307,9 @@ void main() {
   // Current position along the ray (parametric distance from origin)
   float t = tStart;
 
+  // Precompute macrocell size in local/texture space for occupancy grid
+  vec3 cellSize = uMacroSize / uVolumeSize;
+
   int maxSteps = int(floor(2048.0 / uStepSizeMultiplier));
   // Main ray marching loop
   for (int i = 0; i < maxSteps; i++) {
@@ -238,6 +326,47 @@ void main() {
     // Local space is [-0.5, 0.5], texture space is [0, 1]
     vec3 texCoord = pos + 0.5;
 
+    // ----------------------------------------
+    // Empty-space skipping via occupancy grid
+    // ----------------------------------------
+    if (uUseOccupancyGrid) {
+      // Compute which macrocell we're in
+      ivec3 cellCoord = ivec3(floor(texCoord / cellSize));
+
+      // Sample min/max density for this cell
+      vec2 minMax = sampleOccupancyGrid(cellCoord);
+
+      // Check if this cell can contribute to the image:
+      // If the entire cell's density range falls outside [rangeMin, rangeMax],
+      // the transfer function will map everything to zero opacity -> skip
+      bool shouldSkip = minMax.y < uRangeMin || minMax.x > uRangeMax;
+
+      // Debug visualization
+      if (uOccupancyDebugMode > 0) {
+        // Check if we're at a cell boundary (for grid lines)
+        vec3 cellLocalPos = fract(texCoord / cellSize);
+        float edgeDist = min(min(
+          min(cellLocalPos.x, 1.0 - cellLocalPos.x),
+          min(cellLocalPos.y, 1.0 - cellLocalPos.y)),
+          min(cellLocalPos.z, 1.0 - cellLocalPos.z)
+        );
+        bool atEdge = edgeDist < DEBUG_EDGE_THRESHOLD;
+
+        if (uOccupancyDebugMode == 1 && atEdge) {
+          float debugAlpha = shouldSkip ? DEBUG_ALPHA_SKIP : DEBUG_ALPHA_SAMPLE;
+          vec3 gridColor = shouldSkip ? vec3(1.0, 0.3, 0.3) : vec3(0.3, 1.0, 0.3);
+          accumulatedColor.rgb += (1.0 - accumulatedColor.a) * debugAlpha * gridColor;
+          accumulatedColor.a += (1.0 - accumulatedColor.a) * debugAlpha;
+        }
+      }
+
+      if (shouldSkip) {
+        // Skip to next cell boundary, then re-apply jitter to avoid banding at cell edges
+        t += computeCellExitT(pos, rayDir, cellSize) + jitter * dt;
+        continue;
+      }
+    }
+
     // Sample the volume texture at this position
     // We use the red channel (.r) for scalar density data
     float density = texture(uVolume, texCoord).r;
@@ -249,7 +378,7 @@ void main() {
     // Window/level: remap density from [windowMin, windowMax] to [0, 1]
     // This allows adjusting contrast and brightness of the volume
     // TODO: Currently bypassed - uncomment to enable window leveling
-    // float windowedValue = clamp((density - uWindowMin) / (uWindowMax - uWindowMin), 0.0, 1.0);
+    // float windowedValue = clamp((density - uRangeMin) / (uRangeMax - uRangeMin), 0.0, 1.0);
     float windowedValue = density;
 
     // Sample transfer function lookup table (RGBA: color + opacity)
