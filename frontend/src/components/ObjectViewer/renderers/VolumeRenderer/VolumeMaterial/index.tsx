@@ -1,0 +1,155 @@
+import { useThree } from "@react-three/fiber";
+import { createTransferFunctionTexture } from "lib/transferFunction";
+import { volumeFragmentShader, volumeVertexShader } from "lib/volumeShader";
+import { useEffect, useMemo, useRef } from "react";
+import { useVolumeStore } from "store/volumeStore";
+import {
+  DoubleSide,
+  LinearFilter,
+  NearestFilter,
+  ShaderMaterial,
+  Vector3,
+} from "three";
+import type { JitterMethod, VolumeState } from "types";
+
+const INTERACTION_QUALITY = 4;
+
+const VOLUME_FILTER_MAP = {
+  linear: LinearFilter,
+  nearest: NearestFilter,
+} as const;
+
+const JITTER_METHOD_MAP: Record<JitterMethod, number> = {
+  none: 0,
+  wang_hash: 1,
+  ign: 2,
+  hybrid: 3,
+};
+
+interface Props {
+  volume: VolumeState;
+}
+
+/**
+ * Shader material for volume ray marching.
+ *
+ * Uniforms are created once on mount, then updated via useEffects. Setting uniform.value
+ * auto-syncs to GPU - no needsUpdate required. But texture properties (i.e.
+ * filter mode) do need needsUpdate since those are baked at upload time.
+ *
+ * To add a uniform: add it to the shader, add initial value in useMemo,
+ * add a useEffect to update it, and call invalidate() after (on-demand rendering).
+ */
+export function VolumeMaterial({ volume }: Props) {
+  const materialRef = useRef<ShaderMaterial>(null);
+  const invalidate = useThree((s) => s.invalidate);
+  const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
+  const baseStepSizeMultiplier = useVolumeStore(
+    (s) => s.renderingSettings.stepSizeMultiplier
+  );
+  const adaptiveQuality = useVolumeStore(
+    (s) => s.renderingSettings.adaptiveQuality
+  );
+  const volumeFilter = useVolumeStore((s) => s.renderingSettings.volumeFilter);
+  const isInteracting = useVolumeStore((s) => s.isInteracting);
+
+  const stepSizeMultiplier =
+    adaptiveQuality && isInteracting
+      ? INTERACTION_QUALITY
+      : baseStepSizeMultiplier;
+
+  const {
+    appearance: { colormap, opacity, rangeMin, rangeMax },
+  } = volume;
+
+  const transferFunctionParams = useMemo(
+    () => ({
+      colormap,
+      opacity,
+      rangeMin,
+      rangeMax,
+    }),
+    [colormap, opacity, rangeMin, rangeMax]
+  );
+
+  const transferFunctionTexture = useMemo(
+    () => createTransferFunctionTexture(transferFunctionParams),
+    [transferFunctionParams]
+  );
+
+  const uniforms = useMemo(
+    () => ({
+      uVolume: { value: null },
+      uVolumeSize: { value: new Vector3() },
+      uWindowMin: { value: 0 },
+      uWindowMax: { value: 1 },
+      uTransferFunction: { value: null },
+      uJitterMethod: { value: JITTER_METHOD_MAP[jitterMethod] },
+      uStepSizeMultiplier: { value: stepSizeMultiplier },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- uniforms object created once, values updated via effects
+    []
+  );
+
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    mat.uniforms.uWindowMin.value = rangeMin;
+    mat.uniforms.uWindowMax.value = rangeMax;
+    mat.uniforms.uTransferFunction.value = transferFunctionTexture;
+
+    invalidate();
+  }, [rangeMin, rangeMax, transferFunctionTexture, invalidate]);
+
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat || !volume.texture) return;
+
+    mat.uniforms.uVolume.value = volume.texture;
+    mat.uniforms.uVolumeSize.value.set(...volume.shape);
+
+    invalidate();
+  }, [volume.texture, volume.shape, invalidate]);
+
+  useEffect(() => {
+    if (!volume.texture) return;
+
+    const filter = VOLUME_FILTER_MAP[volumeFilter];
+    volume.texture.minFilter = filter;
+    volume.texture.magFilter = filter;
+    volume.texture.needsUpdate = true;
+
+    invalidate();
+  }, [volume.texture, volumeFilter, invalidate]);
+
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    mat.uniforms.uJitterMethod.value = JITTER_METHOD_MAP[jitterMethod];
+
+    invalidate();
+  }, [jitterMethod, invalidate]);
+
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    mat.uniforms.uStepSizeMultiplier.value = stepSizeMultiplier;
+
+    invalidate();
+  }, [stepSizeMultiplier, invalidate]);
+
+  return (
+    <shaderMaterial
+      ref={materialRef}
+      vertexShader={volumeVertexShader}
+      fragmentShader={volumeFragmentShader}
+      uniforms={uniforms}
+      transparent
+      depthWrite={false}
+      side={DoubleSide}
+    />
+  );
+}

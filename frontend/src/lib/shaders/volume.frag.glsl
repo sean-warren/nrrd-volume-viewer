@@ -1,15 +1,15 @@
 /**
- * Volume Rendering Fragment Shader
+ * Volume Rendering Fragment Shader (Orthographic)
  *
  * Implements direct volume rendering using ray marching with front-to-back
  * alpha compositing. The volume is rendered as a unit cube [-0.5, 0.5]^3
  * centered at the origin.
  *
  * The rendering pipeline:
- * 1. Cast a ray from camera through each fragment
+ * 1. Cast parallel rays through each fragment (orthographic projection)
  * 2. Find where ray enters/exits the volume bounding box
  * 3. March along ray in small steps, sampling the 3D texture
- * 4. Map density values through transfer functions (color + opacity LUTs)
+ * 4. Map density values through transfer function (combined color + opacity LUT)
  * 5. Composite samples front-to-back until ray exits or opacity saturates
  */
 
@@ -24,7 +24,6 @@ precision highp sampler2D;
 // Stop ray marching when accumulated alpha reaches this value.
 // Prevents wasted computation when the pixel is already opaque.
 const float EARLY_TERMINATION_THRESHOLD = 0.98;
-
 
 // Pixels with alpha below this are discarded (treated as fully transparent).
 // Helps with depth sorting and avoids rendering nearly-invisible fragments.
@@ -46,11 +45,9 @@ uniform vec3 uVolumeSize;
 uniform float uWindowMin;
 uniform float uWindowMax;
 
-// 1D lookup table (256x1 texture) mapping normalized density [0,1] to RGB color
-uniform sampler2D uColorLUT;
-
-// 1D lookup table (256x1 texture) mapping normalized density [0,1] to opacity
-uniform sampler2D uOpacityLUT;
+// 1D lookup table (256x1 texture) mapping normalized density [0,1] to RGBA
+// RGB = color, A = opacity
+uniform sampler2D uTransferFunction;
 
 // Jitter method for reducing banding artifacts
 // 0 = none, 1 = Wang hash, 2 = IGN (Interleaved Gradient Noise), 3 = hybrid
@@ -67,9 +64,8 @@ uniform float uStepSizeMultiplier;
 // Fragment position in local/model space, interpolated across the cube face
 varying vec3 vLocalPosition;
 
-// Camera position transformed into local/model space
-// Pre-computed in vertex shader to avoid per-fragment matrix inverse
-varying vec3 vCameraLocal;
+// Ray direction in local space (parallel for orthographic projection)
+varying vec3 vRayDirLocal;
 
 // ============================================================================
 // RAY-BOX INTERSECTION
@@ -176,11 +172,9 @@ void main() {
   vec3 boxMin = vec3(-0.5);
   vec3 boxMax = vec3(0.5);
 
-  // Construct the ray from camera through this fragment
-  // rayOrigin: camera position in local space (from vertex shader)
-  // rayDir: direction from camera to fragment position, normalized
-  vec3 rayOrigin = vCameraLocal;
-  vec3 rayDir = normalize(vLocalPosition - rayOrigin);
+  // Orthographic projection: parallel rays starting at fragment position
+  vec3 rayOrigin = vLocalPosition;
+  vec3 rayDir = vRayDirLocal;
 
   // Find where the ray intersects the volume bounding box
   // tHit.x = distance to entry point, tHit.y = distance to exit point
@@ -191,8 +185,7 @@ void main() {
     discard;
   }
 
-  // If camera is inside the volume (tNear < 0), start at camera position (t=0)
-  // Otherwise start at the entry point
+  // Start at entry point (tNear), or at origin if already inside (tNear < 0)
   float tStart = max(tHit.x, 0.0);
   float tEnd = tHit.y;
 
@@ -231,8 +224,6 @@ void main() {
 
   int maxSteps = int(floor(2048.0 / uStepSizeMultiplier));
   // Main ray marching loop
-  // Note: GLSL requires constant loop bounds, so we use 1024 as max
-  // and break early based on actual conditions
   for (int i = 0; i < maxSteps; i++) {
     // Exit conditions:
     // 1. Exited the volume (ray passed through)
@@ -261,11 +252,12 @@ void main() {
     // float windowedValue = clamp((density - uWindowMin) / (uWindowMax - uWindowMin), 0.0, 1.0);
     float windowedValue = density;
 
-    // Sample transfer function lookup tables
+    // Sample transfer function lookup table (RGBA: color + opacity)
     // LUT coordinate: x = normalized density, y = 0.5 (middle of 1-pixel height)
     vec2 lutCoord = vec2(windowedValue, 0.5);
-    vec3 color = texture(uColorLUT, lutCoord).rgb;   // RGB color for this density
-    float opacity = texture(uOpacityLUT, lutCoord).r; // Opacity for this density
+    vec4 transferFuncSample = texture(uTransferFunction, lutCoord);
+    vec3 color = transferFuncSample.rgb;
+    float opacity = transferFuncSample.a;
 
     // ----------------------------------------
     // Opacity correction (Beer-Lambert law)

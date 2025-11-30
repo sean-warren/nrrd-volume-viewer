@@ -5,6 +5,7 @@ import type {
   ViewportId,
   ViewportState,
   VolumeAppearance,
+  VolumeFilter,
   VolumeId,
   VolumeState,
 } from "types";
@@ -44,22 +45,22 @@ interface VolumeStore {
   setJitterMethod: (method: JitterMethod) => void;
   setStepSizeMultiplier: (multiplier: StepSizeMultiplier) => void;
   setAdaptiveQuality: (enabled: boolean) => void;
+  setVolumeFilter: (filter: VolumeFilter) => void;
   setIsInteracting: (isInteracting: boolean) => void;
 }
 
-// Default appearance values
 export const defaultAppearance: VolumeAppearance = {
   opacity: 0.8,
-  rangeMapMin: 0.0,
-  rangeMapMax: 1.0,
-  colormap: "grayscale",
+  rangeMin: 0.5,
+  rangeMax: 1.0,
+  colormap: "turbo",
 };
 
-// Default rendering settings
 export const defaultRenderingSettings: RenderingSettings = {
   jitterMethod: "ign",
   stepSizeMultiplier: 1,
   adaptiveQuality: true,
+  volumeFilter: "linear",
 };
 
 export const generateVolumeId = (): VolumeId =>
@@ -147,6 +148,14 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
       renderingSettings: {
         ...state.renderingSettings,
         adaptiveQuality: enabled,
+      },
+    })),
+
+  setVolumeFilter: (filter) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        volumeFilter: filter,
       },
     })),
 

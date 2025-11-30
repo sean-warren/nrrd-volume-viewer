@@ -1,4 +1,6 @@
 import type { Data3DTexture } from "three";
+import type { ColormapName } from "lib/textures/colormaps";
+export type { ColormapName };
 
 export type VolumeId = string;
 
@@ -18,12 +20,10 @@ export interface VolumeParser {
   parse(bytes: ArrayBuffer): Promise<VolumeData>;
 }
 
-export type ColormapName = "grayscale" | "turbo" | "viridis" | "plasma";
-
 export interface VolumeAppearance {
   opacity: number;
-  rangeMapMin: number;
-  rangeMapMax: number;
+  rangeMin: number;
+  rangeMax: number;
   colormap: ColormapName;
 }
 

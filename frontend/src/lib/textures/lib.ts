@@ -7,6 +7,7 @@ import {
   UnsignedByteType,
 } from "three";
 
+/** LUT = Lookup Table. Standard 256 entries for 8-bit indexed color/opacity. */
 export const LUT_SIZE = 256;
 /**
  * Creates a 1x256 DataTexture for use as a lookup table (LUT).
@@ -50,6 +51,6 @@ export function createAlphaLUTTexture(data: Uint8Array): DataTexture {
   return texture;
 }
 
-export function clampByte(v: number): number {
-  return Math.max(0, Math.min(255, Math.round(v)));
+export function clampByte(value: number): number {
+  return Math.max(0, Math.min(255, Math.round(value)));
 }

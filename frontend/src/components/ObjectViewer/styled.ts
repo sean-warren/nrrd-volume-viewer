@@ -19,7 +19,7 @@ export const Overlay = styled.div<{ $error?: boolean }>`
   display: flex;
   align-items: center;
   justify-content: center;
-  background: ${theme.colors.background};
+  background: ${theme.colors.canvasBackground};
   color: ${(props) =>
     props.$error ? theme.colors.error : theme.colors.textSecondary};
   font-size: ${theme.fontSize.md};

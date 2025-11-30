@@ -12,13 +12,13 @@ export function ObjectViewer({ volumeUrl }: ObjectViewerProps) {
 
   return (
     <Container>
-      <AttributePanel />
-
       <ViewportWrapper>
         {loading && <Overlay>Loading volume...</Overlay>}
         {error && <Overlay $error>Error: {error}</Overlay>}
         <Viewport />
       </ViewportWrapper>
+
+      <AttributePanel />
     </Container>
   );
 }

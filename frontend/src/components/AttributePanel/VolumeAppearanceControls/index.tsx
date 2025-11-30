@@ -30,7 +30,7 @@ export function VolumeAppearanceControls() {
     return <NoVolumeMessage>No volume loaded</NoVolumeMessage>;
   }
 
-  const { opacity, rangeMapMin, rangeMapMax, colormap } = volume.appearance;
+  const { opacity, rangeMin, rangeMax, colormap } = volume.appearance;
 
   return (
     <div>
@@ -67,15 +67,15 @@ export function VolumeAppearanceControls() {
 
       <RangeSlider
         label="Window"
-        minValue={rangeMapMin}
-        maxValue={rangeMapMax}
+        minValue={rangeMin}
+        maxValue={rangeMax}
         min={0}
         max={1}
         minGap={0.01}
-        onChange={(rangeMapMin, rangeMapMax) =>
+        onChange={(rangeMin, rangeMax) =>
           updateVolumeAppearance(activeVolumeId, {
-            rangeMapMin,
-            rangeMapMax,
+            rangeMin: rangeMin,
+            rangeMax: rangeMax,
           })
         }
       />

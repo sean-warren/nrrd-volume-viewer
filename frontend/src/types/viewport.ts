@@ -6,6 +6,8 @@ export type JitterMethod = "none" | "wang_hash" | "ign" | "hybrid";
 
 export type StepSizeMultiplier = 0.25 | 0.5 | 1 | 2 | 4;
 
+export type VolumeFilter = "linear" | "nearest";
+
 export interface ViewportCamera {
   position: [number, number, number];
   target: [number, number, number];
@@ -16,6 +18,7 @@ export interface RenderingSettings {
   jitterMethod: JitterMethod;
   stepSizeMultiplier: StepSizeMultiplier;
   adaptiveQuality: boolean;
+  volumeFilter: VolumeFilter;
 }
 
 export interface ViewportState {
