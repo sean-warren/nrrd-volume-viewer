@@ -37,10 +37,10 @@ export function RenderingControls() {
     (s) => s.renderingSettings.stepSizeMultiplier
   );
   const setStepSizeMultiplier = useVolumeStore((s) => s.setStepSizeMultiplier);
-  const adaptiveQuality = useVolumeStore(
-    (s) => s.renderingSettings.adaptiveQuality
+  const adaptiveStepping = useVolumeStore(
+    (s) => s.renderingSettings.adaptiveStepping
   );
-  const setAdaptiveQuality = useVolumeStore((s) => s.setAdaptiveQuality);
+  const setAdaptiveStepping = useVolumeStore((s) => s.setAdaptiveStepping);
   const volumeFilter = useVolumeStore((s) => s.renderingSettings.volumeFilter);
   const setVolumeFilter = useVolumeStore((s) => s.setVolumeFilter);
   const occupancySkipping = useVolumeStore(
@@ -56,9 +56,19 @@ export function RenderingControls() {
     <div>
       <SectionTitle>Rendering</SectionTitle>
 
+      <CheckboxContainer>
+        <Checkbox
+          type="checkbox"
+          checked={adaptiveStepping}
+          onChange={(e) => setAdaptiveStepping(e.target.checked)}
+        />
+        <CheckboxLabel>Gradient-adaptive step sizing</CheckboxLabel>
+      </CheckboxContainer>
+
       <SelectContainer>
         <SelectLabel>Step Size (voxels)</SelectLabel>
         <Select
+          disabled={adaptiveStepping}
           value={stepSizeMultiplier}
           onChange={(e) =>
             setStepSizeMultiplier(Number(e.target.value) as StepSizeMultiplier)
@@ -99,15 +109,6 @@ export function RenderingControls() {
           ))}
         </Select>
       </SelectContainer>
-
-      <CheckboxContainer>
-        <Checkbox
-          type="checkbox"
-          checked={adaptiveQuality}
-          onChange={(e) => setAdaptiveQuality(e.target.checked)}
-        />
-        <CheckboxLabel>Adaptive quality during interaction</CheckboxLabel>
-      </CheckboxContainer>
 
       <CheckboxContainer>
         <Checkbox

@@ -19,9 +19,6 @@ interface VolumeStore {
   // Global rendering settings
   renderingSettings: RenderingSettings;
 
-  // Interaction state (for quality degradation during camera movement)
-  isInteracting: boolean;
-
   // Active selections
   activeVolumeId: VolumeId | null;
   activeViewportId: ViewportId | null;
@@ -44,11 +41,10 @@ interface VolumeStore {
   // Rendering settings actions
   setJitterMethod: (method: JitterMethod) => void;
   setStepSizeMultiplier: (multiplier: StepSizeMultiplier) => void;
-  setAdaptiveQuality: (enabled: boolean) => void;
   setVolumeFilter: (filter: VolumeFilter) => void;
   setOccupancySkipping: (enabled: boolean) => void;
   setOccupancyDebugMode: (enabled: boolean) => void;
-  setIsInteracting: (isInteracting: boolean) => void;
+  setAdaptiveStepping: (enabled: boolean) => void;
 }
 
 export const defaultAppearance: VolumeAppearance = {
@@ -61,10 +57,10 @@ export const defaultAppearance: VolumeAppearance = {
 export const defaultRenderingSettings: RenderingSettings = {
   jitterMethod: "ign",
   stepSizeMultiplier: 1,
-  adaptiveQuality: true,
   volumeFilter: "linear",
   occupancySkipping: true,
   occupancyDebugMode: false,
+  adaptiveStepping: true,
 };
 
 export const generateVolumeId = (): VolumeId =>
@@ -77,7 +73,6 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
   volumes: {},
   viewports: {},
   renderingSettings: defaultRenderingSettings,
-  isInteracting: false,
   activeVolumeId: null,
   activeViewportId: null,
 
@@ -147,14 +142,6 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
       },
     })),
 
-  setAdaptiveQuality: (enabled) =>
-    set((state) => ({
-      renderingSettings: {
-        ...state.renderingSettings,
-        adaptiveQuality: enabled,
-      },
-    })),
-
   setVolumeFilter: (filter) =>
     set((state) => ({
       renderingSettings: {
@@ -179,5 +166,11 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
       },
     })),
 
-  setIsInteracting: (isInteracting) => set({ isInteracting }),
+  setAdaptiveStepping: (enabled) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        adaptiveStepping: enabled,
+      },
+    })),
 }));

@@ -45,4 +45,6 @@ export interface VolumeState {
   appearance: VolumeAppearance;
   /** Precomputed min/max grid for empty-space skipping */
   occupancyGrid?: OccupancyGridState;
+  /** Precomputed gradient magnitude for adaptive step sizing */
+  gradientTexture?: Data3DTexture;
 }

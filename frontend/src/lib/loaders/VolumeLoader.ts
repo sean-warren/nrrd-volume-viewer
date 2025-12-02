@@ -1,3 +1,4 @@
+import { computeGradientMagnitude } from "lib/gradientMagnitude";
 import { logDebug } from "lib/logger";
 import { defaultAppearance, generateVolumeId } from "store/volumeStore";
 import {
@@ -70,7 +71,15 @@ const createVolumeState = (
   const shape = volumeData.shape;
   const voxelSize = volumeData.voxelSize;
   const appearance = { ...defaultAppearance };
-  return { id, name, texture, shape, voxelSize, appearance };
+
+  // Compute gradient magnitude for adaptive step sizing
+  const { texture: gradientTexture, maxGradient } = computeGradientMagnitude(
+    volumeData.voxels,
+    volumeData.shape
+  );
+  logDebug(`Computed gradient magnitude (max: ${maxGradient.toFixed(2)})`);
+
+  return { id, name, texture, shape, voxelSize, appearance, gradientTexture };
 };
 
 /**

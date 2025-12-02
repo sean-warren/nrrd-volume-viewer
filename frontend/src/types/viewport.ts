@@ -17,10 +17,11 @@ export interface ViewportCamera {
 export interface RenderingSettings {
   jitterMethod: JitterMethod;
   stepSizeMultiplier: StepSizeMultiplier;
-  adaptiveQuality: boolean;
   volumeFilter: VolumeFilter;
   occupancySkipping: boolean;
   occupancyDebugMode: boolean;
+  /** Gradient-based adaptive step sizing */
+  adaptiveStepping: boolean;
 }
 
 export interface ViewportState {

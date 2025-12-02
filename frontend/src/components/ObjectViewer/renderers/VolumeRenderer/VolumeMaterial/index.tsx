@@ -13,8 +13,6 @@ import {
 } from "three";
 import type { JitterMethod, VolumeState } from "types";
 
-const INTERACTION_QUALITY = 4;
-
 const VOLUME_FILTER_MAP = {
   linear: LinearFilter,
   nearest: NearestFilter,
@@ -45,11 +43,8 @@ export function VolumeMaterial({ volume }: Props) {
   const materialRef = useRef<ShaderMaterial>(null);
   const invalidate = useThree((s) => s.invalidate);
   const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
-  const baseStepSizeMultiplier = useVolumeStore(
+  const stepSizeMultiplier = useVolumeStore(
     (s) => s.renderingSettings.stepSizeMultiplier
-  );
-  const adaptiveQuality = useVolumeStore(
-    (s) => s.renderingSettings.adaptiveQuality
   );
   const volumeFilter = useVolumeStore((s) => s.renderingSettings.volumeFilter);
   const occupancySkipping = useVolumeStore(
@@ -58,12 +53,9 @@ export function VolumeMaterial({ volume }: Props) {
   const occupancyDebugMode = useVolumeStore(
     (s) => s.renderingSettings.occupancyDebugMode
   );
-  const isInteracting = useVolumeStore((s) => s.isInteracting);
-
-  const stepSizeMultiplier =
-    adaptiveQuality && isInteracting
-      ? INTERACTION_QUALITY
-      : baseStepSizeMultiplier;
+  const adaptiveStepping = useVolumeStore(
+    (s) => s.renderingSettings.adaptiveStepping
+  );
 
   const {
     appearance: { colormap, opacity, rangeMin, rangeMax },
@@ -99,6 +91,9 @@ export function VolumeMaterial({ volume }: Props) {
       uMacroSize: { value: DEFAULT_MACRO_SIZE },
       uUseOccupancyGrid: { value: false },
       uOccupancyDebugMode: { value: 0 },
+      // Gradient magnitude uniforms for adaptive step sizing
+      uGradientMagnitude: { value: null },
+      uUseAdaptiveStepping: { value: false },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- uniforms object created once, values updated via effects
     []
@@ -181,6 +176,21 @@ export function VolumeMaterial({ volume }: Props) {
 
     invalidate();
   }, [occupancyDebugMode, invalidate]);
+
+  // Update gradient magnitude texture for adaptive stepping
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    if (volume.gradientTexture && adaptiveStepping) {
+      mat.uniforms.uGradientMagnitude.value = volume.gradientTexture;
+      mat.uniforms.uUseAdaptiveStepping.value = true;
+    } else {
+      mat.uniforms.uUseAdaptiveStepping.value = false;
+    }
+
+    invalidate();
+  }, [volume.gradientTexture, adaptiveStepping, invalidate]);
 
   return (
     <shaderMaterial

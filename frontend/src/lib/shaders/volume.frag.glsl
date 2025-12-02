@@ -84,6 +84,21 @@ uniform bool uUseOccupancyGrid;
 uniform int uOccupancyDebugMode;
 
 // ============================================================================
+// ADAPTIVE STEPPING UNIFORMS (gradient-based step sizing)
+// ============================================================================
+
+// 3D texture storing normalized gradient magnitude [0, 1] per voxel
+uniform sampler3D uGradientMagnitude;
+
+// Whether to use gradient-based adaptive step sizing
+uniform bool uUseAdaptiveStepping;
+
+// Adaptive step size range (as multipliers of base step size)
+// High gradient = small steps (detail), low gradient = large steps (speed)
+const float ADAPTIVE_MIN_STEP = 0.25;  // For high-gradient regions
+const float ADAPTIVE_MAX_STEP = 2.0;  // For low-gradient regions
+
+// ============================================================================
 // VARYINGS (from vertex shader)
 // ============================================================================
 
@@ -291,11 +306,13 @@ void main() {
   // ----------------------------------------
   // Apply jitter to reduce banding artifacts
   // ----------------------------------------
-  // Jittering offsets the ray start by a random fraction of the step size.
-  // This breaks up the regular sampling pattern that causes visible parallel planes,
+  // Jitter offsets the ray start by a random fraction of the step size.
+  // This breaks up the regular sampling pattern that causes visible banding,
   // converting structured aliasing into less noticeable noise.
+  // For adaptive stepping, use dtBase; otherwise use the actual step size dt.
   float jitter = getJitter(gl_FragCoord.xy, uJitterMethod);
-  tStart += jitter * dt;
+  float jitterStep = uUseAdaptiveStepping ? dtBase : dt;
+  float tJittered = tStart + jitter * jitterStep;
 
   // ----------------------------------------
   // Ray marching loop with front-to-back compositing
@@ -304,8 +321,8 @@ void main() {
   // Accumulated color and opacity (starts fully transparent)
   vec4 accumulatedColor = vec4(0.0);
 
-  // Current position along the ray (parametric distance from origin)
-  float t = tStart;
+  // Current position along the ray - start at jittered position
+  float t = tJittered;
 
   // Precompute macrocell size in local/texture space for occupancy grid
   vec3 cellSize = uMacroSize / uVolumeSize;
@@ -361,8 +378,11 @@ void main() {
       }
 
       if (shouldSkip) {
-        // Skip to next cell boundary, then re-apply jitter to avoid banding at cell edges
-        t += computeCellExitT(pos, rayDir, cellSize) + jitter * dt;
+        // Skip to just past the cell boundary.
+        // Don't snap to lattice here - the regular stepping will resume from this point.
+        // The jitter offset is already baked into tBase, so the phase relationship
+        // between neighboring pixels is preserved even without explicit snapping.
+        t += computeCellExitT(pos, rayDir, cellSize);
         continue;
       }
     }
@@ -370,6 +390,34 @@ void main() {
     // Sample the volume texture at this position
     // We use the red channel (.r) for scalar density data
     float density = texture(uVolume, texCoord).r;
+
+    // ----------------------------------------
+    // Adaptive step sizing based on gradient magnitude
+    // ----------------------------------------
+    // High gradient regions (edges/surfaces) get smaller steps for detail
+    // Low gradient regions (homogeneous areas) get larger steps for speed
+    // When adaptive stepping is enabled, it overrides the manual step size setting
+    //
+    // We use quantized step multipliers (0.5, 1, 2, 4) to maintain better
+    // coherence with the jittered lattice - samples stay closer to lattice points.
+    float currentStep = dt;
+    if (uUseAdaptiveStepping) {
+      float gradMag = texture(uGradientMagnitude, texCoord).r;
+
+      // Quantize to discrete step multipliers for lattice coherence
+      // High gradient (>0.3) -> 0.5x, medium -> 1x, low (<0.1) -> 2x or 4x
+      float stepMult;
+      if (gradMag > 0.3) {
+        stepMult = ADAPTIVE_MIN_STEP;  // 0.25 - finest detail
+      } else if (gradMag > 0.15) {
+        stepMult = 0.5;
+      } else if (gradMag > 0.05) {
+        stepMult = 1.0;
+      } else {
+        stepMult = ADAPTIVE_MAX_STEP;  // 4.0 - fastest in flat regions
+      }
+      currentStep = dtBase * stepMult;
+    }
 
     // ----------------------------------------
     // Transfer function application
@@ -394,8 +442,8 @@ void main() {
     // The sampled opacity assumes a certain "thickness" of material.
     // If our step size differs from the base, we need to adjust.
     // This ensures consistent appearance regardless of step size.
-    // Formula: correctedAlpha = 1 - (1 - alpha)^(dt/dtBase)
-    float correctedAlpha = 1.0 - pow(1.0 - opacity, dt / dtBase);
+    // Formula: correctedAlpha = 1 - (1 - alpha)^(currentStep/dtBase)
+    float correctedAlpha = 1.0 - pow(1.0 - opacity, currentStep / dtBase);
 
     // ----------------------------------------
     // Front-to-back alpha compositing
@@ -410,7 +458,7 @@ void main() {
     accumulatedColor.a += (1.0 - accumulatedColor.a) * correctedAlpha;
 
     // Advance along the ray
-    t += dt;
+    t += currentStep;
   }
 
   // Discard nearly-transparent pixels to avoid cluttering the depth buffer
