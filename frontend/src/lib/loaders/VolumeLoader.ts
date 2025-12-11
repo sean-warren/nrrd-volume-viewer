@@ -89,6 +89,7 @@ const createVolumeState = (
   };
 
   // Start async gradient computation - will update store when ready
+  const gradientStartTime = performance.now();
   computeGradientMagnitudeAsync(
     volumeData.voxels,
     volumeData.shape,
@@ -100,7 +101,10 @@ const createVolumeState = (
     }
   )
     .then(({ texture: gradientTexture, maxGradient }) => {
-      logDebug(`Computed gradient magnitude (max: ${maxGradient.toFixed(2)})`);
+      const gradientTimeMs = performance.now() - gradientStartTime;
+      logDebug(
+        `Gradient computation completed in ${gradientTimeMs.toFixed(1)}ms (max: ${maxGradient.toFixed(2)})`
+      );
       // Update the volume in the store with the gradient texture and clear status
       useVolumeStore.getState().updateVolume(id, {
         gradientTexture,

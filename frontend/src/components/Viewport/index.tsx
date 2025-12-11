@@ -7,12 +7,14 @@ import { CameraControls } from "./CameraControls";
 import { LoadingIndicator } from "./LoadingIndicator";
 import { CanvasContainer } from "./styled";
 
+const IS_DEBUG = import.meta.env.VITE_DEBUG === "true";
+
 export function Viewport() {
   const activeVolumeId = useVolumeStore((state) => state.activeVolumeId);
 
   return (
     <CanvasContainer>
-      <Stats />
+      {IS_DEBUG && <Stats />}
       <Canvas dpr={[1, 2]} gl={{ antialias: true }} frameloop="demand">
         <color attach="background" args={[theme.colors.canvasBackground]} />
 

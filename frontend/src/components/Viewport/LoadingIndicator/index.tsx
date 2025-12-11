@@ -19,9 +19,7 @@ export function LoadingIndicator() {
   const isLoading = loadingVolume;
   const isOptimizing = activeVolumeId && gradientStatus?.computing;
 
-  if (!isLoading && !isOptimizing) {
-    return null;
-  }
+  if (!isLoading && !isOptimizing) return null;
 
   return (
     <Container $centered={isLoading}>
