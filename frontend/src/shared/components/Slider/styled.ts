@@ -1,5 +1,5 @@
+import { theme } from "shared/styles/theme";
 import styled from "styled-components";
-import { theme } from "styles/theme";
 
 export const SliderContainer = styled.div`
   margin-bottom: ${theme.spacing.md};
@@ -31,22 +31,26 @@ export const SliderTrackBackground = styled.div`
   border-radius: 2px;
 `;
 
-export const SliderTrackFill = styled.div.attrs<{ $width: number }>((props) => ({
-  style: {
-    width: `${props.$width}%`,
-  },
-}))`
+export const SliderTrackFill = styled.div.attrs<{ $width: number }>(
+  (props) => ({
+    style: {
+      width: `${props.$width}%`,
+    },
+  })
+)`
   position: absolute;
   height: 4px;
   background: ${theme.colors.accent};
   border-radius: 2px;
 `;
 
-export const SliderHandle = styled.div.attrs<{ $position: number }>((props) => ({
-  style: {
-    left: `${props.$position}%`,
-  },
-}))`
+export const SliderHandle = styled.div.attrs<{ $position: number }>(
+  (props) => ({
+    style: {
+      left: `${props.$position}%`,
+    },
+  })
+)`
   position: absolute;
   width: 14px;
   height: 14px;

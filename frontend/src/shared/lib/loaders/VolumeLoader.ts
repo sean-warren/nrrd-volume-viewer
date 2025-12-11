@@ -1,11 +1,12 @@
-import { computeGradientMagnitudeAsync } from "lib/gradientMagnitude";
-import { computeHistogram } from "lib/histogram";
-import { logDebug, logError } from "lib/logger";
+import { computeGradientMagnitudeAsync } from "shared/lib/gradientMagnitude";
+import { computeHistogram } from "shared/lib/histogram";
+import { logDebug, logError } from "shared/lib/logger";
 import {
   defaultAttributes,
   generateVolumeId,
   useVolumeStore,
-} from "store/volumeStore";
+} from "shared/store/volumeStore";
+import type { VolumeData, VolumeParser, VolumeState } from "shared/types";
 import {
   ClampToEdgeWrapping,
   Data3DTexture,
@@ -13,7 +14,6 @@ import {
   RedFormat,
   UnsignedByteType,
 } from "three";
-import type { VolumeData, VolumeParser, VolumeState } from "types";
 import { NRRDParser } from "./NRRDParser";
 
 /** Registered parsers */
@@ -103,7 +103,9 @@ const createVolumeState = (
     .then(({ texture: gradientTexture, maxGradient }) => {
       const gradientTimeMs = performance.now() - gradientStartTime;
       logDebug(
-        `Gradient computation completed in ${gradientTimeMs.toFixed(1)}ms (max: ${maxGradient.toFixed(2)})`
+        `Gradient computation completed in ${gradientTimeMs.toFixed(
+          1
+        )}ms (max: ${maxGradient.toFixed(2)})`
       );
       // Update the volume in the store with the gradient texture and clear status
       useVolumeStore.getState().updateVolume(id, {

@@ -1,5 +1,5 @@
-import { Slider } from "components/Slider";
 import { memo, useCallback } from "react";
+import { Slider } from "shared/components/Slider";
 import type { TransferFunctionUpdater } from "../types";
 
 interface OpacitySectionProps {

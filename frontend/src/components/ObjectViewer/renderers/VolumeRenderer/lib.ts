@@ -1,4 +1,4 @@
-import type { VolumeState } from "types";
+import type { VolumeState } from "shared/types";
 
 export const getVolumeScale = (
   volume: VolumeState

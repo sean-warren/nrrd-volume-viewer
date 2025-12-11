@@ -1,4 +1,4 @@
-import { useVolumeStore } from "store/volumeStore";
+import { useVolumeStore } from "shared/store/volumeStore";
 import {
   Container,
   Label,

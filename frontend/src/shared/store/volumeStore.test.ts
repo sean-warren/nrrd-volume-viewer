@@ -1,7 +1,7 @@
+import type { VolumeState } from "shared/types";
 import { beforeEach, describe, expect, it } from "vitest";
-import type { VolumeState } from "../types";
 import {
-  defaultAppearance,
+  defaultAttributes,
   generateViewportId,
   generateVolumeId,
   useVolumeStore,
@@ -16,7 +16,7 @@ const createTestVolume = (
   texture: null,
   shape: [100, 100, 100],
   voxelSize: 1.0,
-  appearance: { ...defaultAppearance },
+  attributes: { ...defaultAttributes },
   ...overrides,
 });
 
@@ -65,20 +65,22 @@ describe("volumeStore", () => {
     it("should update appearance properties while preserving others", () => {
       useVolumeStore.getState().addVolume(
         createTestVolume("vol_1", {
-          appearance: {
+          attributes: {
             opacity: 0.8,
             rangeMin: 0.2,
             rangeMax: 0.9,
             colormap: "grayscale",
+            colormapMin: 0,
+            colormapMax: 1,
           },
         })
       );
       useVolumeStore
         .getState()
-        .updateVolumeAppearance("vol_1", { opacity: 0.5, rangeMin: 0.1 });
+        .updateVolumeAttributes("vol_1", { opacity: 0.5, rangeMin: 0.1 });
 
       const { volumes } = useVolumeStore.getState();
-      expect(volumes["vol_1"].appearance).toEqual({
+      expect(volumes["vol_1"].attributes).toEqual({
         opacity: 0.5,
         rangeMin: 0.1,
         rangeMax: 0.9,

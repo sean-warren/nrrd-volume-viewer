@@ -10,6 +10,7 @@
  * - Format: RG (R=min, G=max)
  */
 
+import type { OccupancyGridState as OccupancyGrid } from "shared/types";
 import {
   Data3DTexture,
   FloatType,
@@ -25,7 +26,6 @@ import {
   WebGLRenderTarget,
   type WebGLRenderer,
 } from "three";
-import type { OccupancyGridState as OccupancyGrid } from "types";
 import occupancyFragmentShader from "./shaders/occupancy.frag.glsl?raw";
 
 export const DEFAULT_MACRO_SIZE = 16;

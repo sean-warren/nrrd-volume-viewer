@@ -1,5 +1,5 @@
+import { theme } from "shared/styles/theme";
 import styled from "styled-components";
-import { theme } from "styles/theme";
 
 export const RangeSliderContainer = styled.div<{ $disabled?: boolean }>`
   margin-bottom: ${theme.spacing.md};
@@ -17,7 +17,6 @@ export const RangeSliderLabel = styled.label`
   color: ${theme.colors.textSecondary};
   font-size: ${theme.fontSize.sm};
 `;
-
 
 export const RangeTrack = styled.div`
   position: relative;

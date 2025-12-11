@@ -1,8 +1,9 @@
 import { OrthographicCamera, TrackballControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useRef } from "react";
-import { useVolumeStore } from "store/volumeStore";
+import { useVolumeStore } from "shared/store/volumeStore";
 import { Quaternion, Vector3 } from "three";
+import type { TrackballControls as TrackballControlsImpl } from "three-stdlib";
 
 const MIN_ZOOM = 300;
 export const DEFAULT_ZOOM = 600;
@@ -14,13 +15,15 @@ const ZOOM_FACTOR = 1.1;
 const ANIMATION_DURATION = 0.3; // seconds
 
 export function CameraControls() {
-  const { setFrameloop, invalidate, camera, gl, controls } = useThree((state) => ({
-    invalidate: state.invalidate,
-    setFrameloop: state.setFrameloop,
-    camera: state.camera,
-    gl: state.gl,
-    controls: state.controls,
-  }));
+  const { setFrameloop, invalidate, camera, gl, controls } = useThree(
+    (state) => ({
+      invalidate: state.invalidate,
+      setFrameloop: state.setFrameloop,
+      camera: state.camera,
+      gl: state.gl,
+      controls: state.controls as TrackballControlsImpl | null,
+    })
+  );
 
   const setCameraQuaternion = useVolumeStore(
     (state) => state.setCameraQuaternion
@@ -93,6 +96,7 @@ export function CameraControls() {
   useEffect(() => {
     if (targetZoom !== null) {
       const clampedZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom));
+      // eslint-disable-next-line react-hooks/immutability
       camera.zoom = clampedZoom;
       camera.updateProjectionMatrix();
       invalidate();
@@ -147,10 +151,10 @@ export function CameraControls() {
 
     // Update TrackballControls internal state
     if (controls) {
-      (controls as any).target.set(0, 0, 0);
+      controls.target.set(0, 0, 0);
       // Update the controls' internal up vector to match our desired roll
-      (controls as any).object.up.copy(up);
-      (controls as any).update();
+      controls.object.up.copy(up);
+      controls.update();
     }
 
     // Update store (for ViewCube sync) - normalize to prevent floating point drift
@@ -159,7 +163,7 @@ export function CameraControls() {
 
     // Check if done
     if (t >= 1) {
-      // Snap to exact target quaternion (already normalized)
+      // Snap to exact target quaternion
       const finalQ = targetQ.clone().normalize();
       camera.quaternion.copy(finalQ);
       const finalUp = new Vector3(0, 1, 0).applyQuaternion(finalQ);
@@ -170,8 +174,8 @@ export function CameraControls() {
       camera.updateMatrixWorld();
 
       if (controls) {
-        (controls as any).object.up.copy(finalUp);
-        (controls as any).update();
+        controls.object.up.copy(finalUp);
+        controls.update();
       }
 
       setCameraQuaternion([finalQ.x, finalQ.y, finalQ.z, finalQ.w]);

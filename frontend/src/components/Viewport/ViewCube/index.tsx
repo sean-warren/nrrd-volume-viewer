@@ -1,7 +1,7 @@
 import { OrthographicCamera } from "@react-three/drei";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useVolumeStore } from "store/volumeStore";
+import { useVolumeStore } from "shared/store/volumeStore";
 import { Mesh, MeshStandardMaterial, Quaternion } from "three";
 import type { CardinalDirection, RotationIncrement } from "./lib";
 import {
@@ -118,7 +118,11 @@ export function ViewCube() {
 
   const handleCardinal = useCallback(
     (direction: CardinalDirection) => {
-      const newQ = getRotatedCardinalQuaternion(baseQuaternion, direction, increment);
+      const newQ = getRotatedCardinalQuaternion(
+        baseQuaternion,
+        direction,
+        increment
+      );
       setTargetCameraQuaternion(newQ);
     },
     [baseQuaternion, setTargetCameraQuaternion, increment]
@@ -175,7 +179,13 @@ export function ViewCube() {
 
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [handleCardinal, handleRotateLeft, handleRotateRight, cycleIncrement, handleFitToView]);
+  }, [
+    handleCardinal,
+    handleRotateLeft,
+    handleRotateRight,
+    cycleIncrement,
+    handleFitToView,
+  ]);
 
   return (
     <Container>
@@ -203,7 +213,10 @@ export function ViewCube() {
       <FitButton onClick={handleFitToView} title="Fit to view (Alt+F)">
         Fit
       </FitButton>
-      <IncrementToggle onClick={cycleIncrement} title="Toggle rotation increment (Alt+R)">
+      <IncrementToggle
+        onClick={cycleIncrement}
+        title="Toggle rotation increment (Alt+R)"
+      >
         {increment}°
       </IncrementToggle>
       <CanvasWrapper>

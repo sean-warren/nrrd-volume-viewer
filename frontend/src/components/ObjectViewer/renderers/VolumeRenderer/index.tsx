@@ -1,9 +1,12 @@
 import { useThree } from "@react-three/fiber";
-import { buildOccupancyGrid, disposeOccupancyGrid } from "lib/occupancyGrid";
 import { useEffect, useMemo, useRef } from "react";
-import { useVolumeStore } from "store/volumeStore";
+import {
+  buildOccupancyGrid,
+  disposeOccupancyGrid,
+} from "shared/lib/occupancyGrid";
+import { useVolumeStore } from "shared/store/volumeStore";
+import type { OccupancyGridState, VolumeId } from "shared/types";
 import { BoxGeometry } from "three";
-import type { OccupancyGridState, VolumeId } from "types";
 import { getVolumeScale } from "./lib";
 import { VolumeMaterial } from "./VolumeMaterial";
 

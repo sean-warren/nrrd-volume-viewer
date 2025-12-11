@@ -1,7 +1,7 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { useVolumeStore } from "store/volumeStore";
-import { theme } from "styles/theme";
+import { useVolumeStore } from "shared/store/volumeStore";
+import { theme } from "shared/styles/theme";
 import { VolumeRenderer } from "../ObjectViewer/renderers/VolumeRenderer";
 import { CameraControls } from "./CameraControls";
 import { LoadingIndicator } from "./LoadingIndicator";

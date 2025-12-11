@@ -4,7 +4,7 @@ import {
 } from "components/TransferFunctionEditor";
 import type { TransferFunctionUpdater } from "components/TransferFunctionEditor/types";
 import { useCallback, useRef } from "react";
-import { defaultAttributes, useVolumeStore } from "store/volumeStore";
+import { defaultAttributes, useVolumeStore } from "shared/store/volumeStore";
 
 /**
  * Volume attribute panel.

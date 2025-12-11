@@ -1,11 +1,11 @@
 import { Checkbox, Select } from "shared/components";
-import { useVolumeStore } from "store/volumeStore";
+import { useVolumeStore } from "shared/store/volumeStore";
 import type {
   JitterMethod,
   MacroCellSize,
   StepSizeMultiplier,
   VolumeFilter,
-} from "types";
+} from "shared/types";
 
 const JITTER_OPTIONS: { value: JitterMethod; label: string }[] = [
   { value: "none", label: "None" },
@@ -73,7 +73,9 @@ export function RenderingControls() {
         value={stepSizeMultiplier}
         options={STEP_SIZE_OPTIONS}
         disabled={adaptiveStepping}
-        onChange={(value) => setStepSizeMultiplier(Number(value) as StepSizeMultiplier)}
+        onChange={(value) =>
+          setStepSizeMultiplier(Number(value) as StepSizeMultiplier)
+        }
       />
 
       <Select
@@ -102,7 +104,9 @@ export function RenderingControls() {
             label="Grid Cell Size"
             value={macroCellSize}
             options={MACRO_CELL_SIZE_OPTIONS}
-            onChange={(value) => setMacroCellSize(Number(value) as MacroCellSize)}
+            onChange={(value) =>
+              setMacroCellSize(Number(value) as MacroCellSize)
+            }
           />
 
           <Checkbox

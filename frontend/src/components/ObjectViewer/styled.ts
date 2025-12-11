@@ -1,12 +1,13 @@
+import { theme } from "shared/styles/theme";
 import styled from "styled-components";
-import { theme } from "styles/theme";
 
 export const Container = styled.div<{ $sidebarCollapsed?: boolean }>`
   position: relative;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
-  --sidebar-offset: ${(p) => (p.$sidebarCollapsed ? "48px" : `calc(${theme.panel.width} + 32px)`)};
+  --sidebar-offset: ${(p) =>
+    p.$sidebarCollapsed ? "48px" : `calc(${theme.panel.width} + 32px)`};
 `;
 
 export const ViewportWrapper = styled.div`

@@ -1,5 +1,5 @@
-import { logDebug } from "lib/logger";
-import type { VolumeData, VolumeParser } from "types";
+import { logDebug } from "shared/lib/logger";
+import type { VolumeData, VolumeParser } from "shared/types";
 import NRRDWorker from "./nrrd.worker?worker";
 
 interface WorkerResult {
@@ -32,7 +32,9 @@ export class NRRDParser implements VolumeParser {
         if (isWorkerError(e.data)) {
           reject(new Error(e.data.error));
         } else {
-          logDebug(`NRRD parsing completed in ${e.data.parseTimeMs.toFixed(1)}ms`);
+          logDebug(
+            `NRRD parsing completed in ${e.data.parseTimeMs.toFixed(1)}ms`
+          );
           resolve({
             voxels: e.data.voxels,
             shape: e.data.shape,

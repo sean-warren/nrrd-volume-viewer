@@ -1,9 +1,13 @@
 import { useThree } from "@react-three/fiber";
-import { DEFAULT_MACRO_SIZE } from "lib/occupancyGrid";
-import { createTransferFunctionTexture } from "lib/transferFunction";
-import { volumeFragmentShader, volumeVertexShader } from "lib/volumeShader";
 import { useEffect, useMemo, useRef } from "react";
-import { useVolumeStore } from "store/volumeStore";
+import { DEFAULT_MACRO_SIZE } from "shared/lib/occupancyGrid";
+import { createTransferFunctionTexture } from "shared/lib/transferFunction";
+import {
+  volumeFragmentShader,
+  volumeVertexShader,
+} from "shared/lib/volumeShader";
+import { useVolumeStore } from "shared/store/volumeStore";
+import type { JitterMethod, VolumeState } from "shared/types";
 import {
   DoubleSide,
   LinearFilter,
@@ -11,7 +15,6 @@ import {
   ShaderMaterial,
   Vector3,
 } from "three";
-import type { CropBox, JitterMethod, VolumeState } from "types";
 
 const VOLUME_FILTER_MAP = {
   linear: LinearFilter,
@@ -59,7 +62,14 @@ export function VolumeMaterial({ volume }: Props) {
   const cropBox = useVolumeStore((s) => s.renderingSettings.cropBox);
 
   const {
-    attributes: { colormap, opacity, rangeMin, rangeMax, colormapMin, colormapMax },
+    attributes: {
+      colormap,
+      opacity,
+      rangeMin,
+      rangeMax,
+      colormapMin,
+      colormapMax,
+    },
   } = volume;
 
   const transferFunctionParams = useMemo(

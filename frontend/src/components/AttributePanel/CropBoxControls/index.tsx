@@ -1,7 +1,7 @@
 import { useCallback } from "react";
-import { RangeSlider } from "components/RangeSlider";
 import { Checkbox } from "shared/components";
-import { useVolumeStore } from "store/volumeStore";
+import { RangeSlider } from "shared/components/RangeSlider";
+import { useVolumeStore } from "shared/store/volumeStore";
 
 type Axis = 0 | 1 | 2;
 
@@ -18,7 +18,10 @@ export function CropBoxControls() {
   // Convert center + extents to min/max for a given axis
   const getRange = (axis: Axis): [number, number] => {
     const halfExtent = cropBox.extents[axis] / 2;
-    return [cropBox.center[axis] - halfExtent, cropBox.center[axis] + halfExtent];
+    return [
+      cropBox.center[axis] - halfExtent,
+      cropBox.center[axis] + halfExtent,
+    ];
   };
 
   // Create handler for a specific axis

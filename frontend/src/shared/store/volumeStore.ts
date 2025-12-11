@@ -10,7 +10,7 @@ import type {
   VolumeFilter,
   VolumeId,
   VolumeState,
-} from "types";
+} from "shared/types";
 import { create } from "zustand";
 
 interface VolumeStore {
@@ -62,7 +62,9 @@ interface VolumeStore {
 
   // Camera actions
   setCameraQuaternion: (q: [number, number, number, number]) => void;
-  setTargetCameraQuaternion: (q: [number, number, number, number] | null) => void;
+  setTargetCameraQuaternion: (
+    q: [number, number, number, number] | null
+  ) => void;
   setTargetZoom: (zoom: number | null) => void;
 }
 

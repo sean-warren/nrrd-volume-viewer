@@ -1,5 +1,5 @@
+import { theme } from "shared/styles/theme";
 import styled from "styled-components";
-import { theme } from "styles/theme";
 
 export const CanvasContainer = styled.div`
   position: relative;
