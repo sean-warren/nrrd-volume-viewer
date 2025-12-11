@@ -1,3 +1,4 @@
+import { Checkbox, Select } from "shared/components";
 import { useVolumeStore } from "store/volumeStore";
 import type {
   JitterMethod,
@@ -5,14 +6,6 @@ import type {
   StepSizeMultiplier,
   VolumeFilter,
 } from "types";
-import {
-  Checkbox,
-  CheckboxContainer,
-  CheckboxLabel,
-  Select,
-  SelectContainer,
-  SelectLabel,
-} from "../VolumeAppearanceControls/styled";
 
 const JITTER_OPTIONS: { value: JitterMethod; label: string }[] = [
   { value: "none", label: "None" },
@@ -69,95 +62,54 @@ export function RenderingControls() {
 
   return (
     <div>
-      <CheckboxContainer>
-        <Checkbox
-          type="checkbox"
-          checked={adaptiveStepping}
-          onChange={(e) => setAdaptiveStepping(e.target.checked)}
-        />
-        <CheckboxLabel>Gradient-adaptive step sizing</CheckboxLabel>
-      </CheckboxContainer>
+      <Checkbox
+        label="Gradient-adaptive step sizing"
+        checked={adaptiveStepping}
+        onChange={setAdaptiveStepping}
+      />
 
-      <SelectContainer>
-        <SelectLabel>Step Size (voxels)</SelectLabel>
-        <Select
-          disabled={adaptiveStepping}
-          value={stepSizeMultiplier}
-          onChange={(e) =>
-            setStepSizeMultiplier(Number(e.target.value) as StepSizeMultiplier)
-          }
-        >
-          {STEP_SIZE_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </SelectContainer>
+      <Select
+        label="Step Size (voxels)"
+        value={stepSizeMultiplier}
+        options={STEP_SIZE_OPTIONS}
+        disabled={adaptiveStepping}
+        onChange={(value) => setStepSizeMultiplier(Number(value) as StepSizeMultiplier)}
+      />
 
-      <SelectContainer>
-        <SelectLabel>Jitter Method</SelectLabel>
-        <Select
-          value={jitterMethod}
-          onChange={(e) => setJitterMethod(e.target.value as JitterMethod)}
-        >
-          {JITTER_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </SelectContainer>
+      <Select
+        label="Jitter Method"
+        value={jitterMethod}
+        options={JITTER_OPTIONS}
+        onChange={(value) => setJitterMethod(value as JitterMethod)}
+      />
 
-      <SelectContainer>
-        <SelectLabel>Volume Filter</SelectLabel>
-        <Select
-          value={volumeFilter}
-          onChange={(e) => setVolumeFilter(e.target.value as VolumeFilter)}
-        >
-          {VOLUME_FILTER_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </SelectContainer>
+      <Select
+        label="Volume Filter"
+        value={volumeFilter}
+        options={VOLUME_FILTER_OPTIONS}
+        onChange={(value) => setVolumeFilter(value as VolumeFilter)}
+      />
 
-      <CheckboxContainer>
-        <Checkbox
-          type="checkbox"
-          checked={occupancySkipping}
-          onChange={(e) => setOccupancySkipping(e.target.checked)}
-        />
-        <CheckboxLabel>Empty-space skipping</CheckboxLabel>
-      </CheckboxContainer>
+      <Checkbox
+        label="Empty-space skipping"
+        checked={occupancySkipping}
+        onChange={setOccupancySkipping}
+      />
 
       {occupancySkipping && (
         <>
-          <SelectContainer>
-            <SelectLabel>Grid Cell Size</SelectLabel>
-            <Select
-              value={macroCellSize}
-              onChange={(e) =>
-                setMacroCellSize(Number(e.target.value) as MacroCellSize)
-              }
-            >
-              {MACRO_CELL_SIZE_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </Select>
-          </SelectContainer>
+          <Select
+            label="Grid Cell Size"
+            value={macroCellSize}
+            options={MACRO_CELL_SIZE_OPTIONS}
+            onChange={(value) => setMacroCellSize(Number(value) as MacroCellSize)}
+          />
 
-          <CheckboxContainer>
-            <Checkbox
-              type="checkbox"
-              checked={occupancyDebugMode}
-              onChange={(e) => setOccupancyDebugMode(e.target.checked)}
-            />
-            <CheckboxLabel>Show occupancy grid debug</CheckboxLabel>
-          </CheckboxContainer>
+          <Checkbox
+            label="Show occupancy grid debug"
+            checked={occupancyDebugMode}
+            onChange={setOccupancyDebugMode}
+          />
         </>
       )}
     </div>

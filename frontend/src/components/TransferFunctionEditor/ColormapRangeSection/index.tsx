@@ -1,8 +1,8 @@
 import { memo, useCallback } from "react";
+import { CanvasRangeSlider } from "../CanvasRangeSlider";
 import type { ColormapName } from "../colormaps";
-import { EditableRange } from "../EditableRange";
+import { EditableRange } from "shared/components";
 import { renderColormapGradient } from "../lib";
-import { RangeSlider } from "../RangeSlider";
 import { Header, Label, Row } from "../styled";
 import type { TransferFunctionUpdater } from "../types";
 
@@ -56,7 +56,7 @@ export const ColormapRangeSection = memo(function ColormapRangeSection({
           onChange={handleRangeChange}
         />
       </Header>
-      <RangeSlider
+      <CanvasRangeSlider
         value={[colormapMin, colormapMax]}
         height={32}
         onChange={handleSliderChange}

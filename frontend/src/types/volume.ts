@@ -29,7 +29,7 @@ export interface VolumeParser {
   parse(bytes: ArrayBuffer): Promise<VolumeData>;
 }
 
-export interface VolumeAppearance {
+export interface VolumeAttributes {
   opacity: number;
   /** Attenuation/density range - values outside are transparent */
   rangeMin: number;
@@ -52,7 +52,7 @@ export interface VolumeState {
   texture: Data3DTexture | null;
   shape: [number, number, number];
   voxelSize: number;
-  appearance: VolumeAppearance;
+  attributes: VolumeAttributes;
   /** Precomputed min/max grid for empty-space skipping */
   occupancyGrid?: OccupancyGridState;
   /** Precomputed gradient magnitude for adaptive step sizing */

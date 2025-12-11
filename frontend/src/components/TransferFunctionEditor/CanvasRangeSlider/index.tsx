@@ -2,7 +2,7 @@ import { memo, useCallback, useEffect, useRef } from "react";
 import { setupCanvas } from "./lib";
 import { Canvas, Container, Handle, HandleArea } from "./styled";
 
-export interface RangeSliderProps {
+export interface CanvasRangeSliderProps {
   /** Current range value [min, max] in [0, 1] */
   value: [number, number];
   /** Minimum gap between handles */
@@ -22,17 +22,17 @@ export interface RangeSliderProps {
 }
 
 /**
- * Generic dual-handle range slider with canvas-based visualization.
+ * Dual-handle range slider with canvas-based visualization.
  * The canvas content is rendered via the renderCanvas prop.
  */
-export const RangeSlider = memo(function RangeSlider({
+export const CanvasRangeSlider = memo(function CanvasRangeSlider({
   value,
   minGap = 0.01,
   height = 160,
   onChange,
   renderCanvas,
   children,
-}: RangeSliderProps) {
+}: CanvasRangeSliderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef<"min" | "max" | null>(null);

@@ -4,41 +4,39 @@ import {
 } from "components/TransferFunctionEditor";
 import type { TransferFunctionUpdater } from "components/TransferFunctionEditor/types";
 import { useCallback, useRef } from "react";
-import { useVolumeStore } from "store/volumeStore";
-import { NoVolumeMessage } from "./styled";
+import { defaultAttributes, useVolumeStore } from "store/volumeStore";
 
 /**
- * Volume appearance controls panel.
+ * Volume attribute panel.
  * Thin wrapper that connects TransferFunctionEditor to the volume store.
+ * Renders immediately with defaults, updates when volume loads.
  */
-export function VolumeAppearanceControls() {
+export function VolumeAttributePanel() {
   const activeVolumeId = useVolumeStore((state) => state.activeVolumeId);
   const volume = useVolumeStore((state) =>
     state.activeVolumeId ? state.volumes[state.activeVolumeId] : null
   );
-  const updateVolumeAppearance = useVolumeStore(
-    (state) => state.updateVolumeAppearance
+  const updateVolumeAttributes = useVolumeStore(
+    (state) => state.updateVolumeAttributes
   );
 
   // Use ref to avoid recreating handleChange when values change
   const valueRef = useRef<TransferFunctionValue | null>(null);
 
-  // Map VolumeAppearance to TransferFunctionValue
-  const transferFunctionValue: TransferFunctionValue | null = volume
-    ? {
-        colormap: volume.appearance.colormap,
-        opacity: volume.appearance.opacity,
-        rangeMin: volume.appearance.rangeMin,
-        rangeMax: volume.appearance.rangeMax,
-        colormapMin: volume.appearance.colormapMin,
-        colormapMax: volume.appearance.colormapMax,
-      }
-    : null;
+  // Use volume attributes if loaded, otherwise use defaults
+  const attributes = volume?.attributes ?? defaultAttributes;
+  const transferFunctionValue: TransferFunctionValue = {
+    colormap: attributes.colormap,
+    opacity: attributes.opacity,
+    rangeMin: attributes.rangeMin,
+    rangeMax: attributes.rangeMax,
+    colormapMin: attributes.colormapMin,
+    colormapMax: attributes.colormapMax,
+  };
 
   // Keep ref in sync
   valueRef.current = transferFunctionValue;
 
-  // Stable callback that reads from ref
   const handleChange = useCallback(
     (updater: TransferFunctionUpdater) => {
       if (!activeVolumeId || !valueRef.current) return;
@@ -47,7 +45,7 @@ export function VolumeAppearanceControls() {
       const newValue =
         typeof updater === "function" ? updater(valueRef.current) : updater;
 
-      updateVolumeAppearance(activeVolumeId, {
+      updateVolumeAttributes(activeVolumeId, {
         colormap: newValue.colormap,
         opacity: newValue.opacity,
         rangeMin: newValue.rangeMin,
@@ -56,17 +54,13 @@ export function VolumeAppearanceControls() {
         colormapMax: newValue.colormapMax,
       });
     },
-    [activeVolumeId, updateVolumeAppearance]
+    [activeVolumeId, updateVolumeAttributes]
   );
-
-  if (!activeVolumeId || !volume || !transferFunctionValue) {
-    return <NoVolumeMessage>No volume loaded</NoVolumeMessage>;
-  }
 
   return (
     <TransferFunctionEditor
       value={transferFunctionValue}
-      histogram={volume.histogram}
+      histogram={volume?.histogram}
       onChange={handleChange}
     />
   );

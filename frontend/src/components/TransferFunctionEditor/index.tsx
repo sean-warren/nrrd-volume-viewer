@@ -1,9 +1,7 @@
-import {
-  AttenuationSection,
-  ColormapRangeSection,
-  ColormapSection,
-  OpacitySection,
-} from "./sections";
+import { AttenuationSection } from "./AttenuationSection";
+import { ColormapRangeSection } from "./ColormapRangeSection";
+import { ColormapSection } from "./ColormapSection";
+import { OpacitySection } from "./OpacitySection";
 import { Container } from "./styled";
 import type { TransferFunctionEditorProps } from "./types";
 
@@ -12,7 +10,6 @@ export type {
   TransferFunctionUpdater,
   TransferFunctionValue,
 } from "./types";
-export { DEFAULT_TRANSFER_FUNCTION } from "./types";
 
 /**
  * Self-contained transfer function editor component.

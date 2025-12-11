@@ -1,4 +1,4 @@
-import { EditableRange } from "components/TransferFunctionEditor/EditableRange";
+import { EditableRange } from "shared/components";
 import { useCallback, useRef } from "react";
 import {
   RangeHandle,

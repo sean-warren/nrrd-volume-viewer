@@ -1,8 +1,8 @@
 import { memo, useCallback, useState } from "react";
+import { CanvasRangeSlider } from "../CanvasRangeSlider";
 import type { ColormapName } from "../colormaps";
-import { EditableRange } from "../EditableRange";
+import { EditableRange } from "shared/components";
 import { clearCanvas, renderHistogram } from "../lib";
-import { RangeSlider } from "../RangeSlider";
 import { Header, Label, OverlayButton, Row } from "../styled";
 import type { TransferFunctionUpdater } from "../types";
 
@@ -85,7 +85,7 @@ export const AttenuationSection = memo(function AttenuationSection({
           onChange={handleRangeChange}
         />
       </Header>
-      <RangeSlider
+      <CanvasRangeSlider
         value={[rangeMin, rangeMax]}
         height={140}
         onChange={handleSliderChange}
@@ -97,7 +97,7 @@ export const AttenuationSection = memo(function AttenuationSection({
         >
           {useLogScale ? "log" : "lin"}
         </OverlayButton>
-      </RangeSlider>
+      </CanvasRangeSlider>
     </Row>
   );
 });

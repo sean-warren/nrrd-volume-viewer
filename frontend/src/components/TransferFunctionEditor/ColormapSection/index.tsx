@@ -1,6 +1,6 @@
 import { memo, useCallback } from "react";
-import type { ColormapName } from "../colormaps";
 import { ColormapSelector } from "../ColormapSelector";
+import type { ColormapName } from "../colormaps";
 import type { TransferFunctionUpdater } from "../types";
 
 interface ColormapSectionProps {

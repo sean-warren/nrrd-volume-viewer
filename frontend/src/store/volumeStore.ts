@@ -6,7 +6,7 @@ import type {
   StepSizeMultiplier,
   ViewportId,
   ViewportState,
-  VolumeAppearance,
+  VolumeAttributes,
   VolumeFilter,
   VolumeId,
   VolumeState,
@@ -28,9 +28,9 @@ interface VolumeStore {
   // Volume actions
   addVolume: (volume: VolumeState) => void;
   updateVolume: (id: VolumeId, partial: Partial<VolumeState>) => void;
-  updateVolumeAppearance: (
+  updateVolumeAttributes: (
     id: VolumeId,
-    appearance: Partial<VolumeAppearance>
+    attributes: Partial<VolumeAttributes>
   ) => void;
   setActiveVolume: (id: VolumeId | null) => void;
   removeVolume: (id: VolumeId) => void;
@@ -52,7 +52,7 @@ interface VolumeStore {
   updateCropBox: (partial: Partial<CropBox>) => void;
 }
 
-export const defaultAppearance: VolumeAppearance = {
+export const defaultAttributes: VolumeAttributes = {
   opacity: 0.8,
   rangeMin: 0.5,
   rangeMax: 1.0,
@@ -106,13 +106,13 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
       },
     })),
 
-  updateVolumeAppearance: (id, appearance) =>
+  updateVolumeAttributes: (id, attributes) =>
     set((state) => ({
       volumes: {
         ...state.volumes,
         [id]: {
           ...state.volumes[id],
-          appearance: { ...state.volumes[id].appearance, ...appearance },
+          attributes: { ...state.volumes[id].attributes, ...attributes },
         },
       },
     })),

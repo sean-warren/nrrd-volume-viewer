@@ -1,6 +1,7 @@
 import { memo, useCallback } from "react";
 import type { ColormapName } from "../colormaps";
-import { Container, Header, Label, Row, Select } from "./styled";
+import { Header, Label, Row } from "../styled";
+import { Container, Select } from "./styled";
 
 const OPTIONS: { value: ColormapName; label: string }[] = [
   { value: "grayscale", label: "Grayscale" },

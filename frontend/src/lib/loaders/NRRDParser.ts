@@ -1,3 +1,4 @@
+import { logDebug, logWarn } from "lib/logger";
 import pako from "pako";
 import type { VolumeData, VolumeParser } from "types";
 
@@ -48,7 +49,7 @@ export class NRRDParser implements VolumeParser {
     // Validate data size
     const expectedSize = header.sizes.reduce((a, b) => a * b, 1);
     if (voxels.length !== expectedSize) {
-      console.warn(
+      logWarn(
         `Data size mismatch: expected ${expectedSize}, got ${voxels.length}`
       );
     }
@@ -229,7 +230,7 @@ export class NRRDParser implements VolumeParser {
       }
     }
 
-    console.log(`NRRD data range: [${min}, ${max}], normalized to [0, 255]`);
+    logDebug(`NRRD data range: [${min}, ${max}], normalized to [0, 255]`);
 
     return result;
   }

@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { CropBoxControls } from "./CropBoxControls";
-import { CollapseButton, Panel, PanelContainer } from "./styled";
 import { RenderingControls } from "./RenderingControls";
-import { VolumeAppearanceControls } from "./VolumeAppearanceControls";
+import { CollapseButton, Panel, PanelContainer } from "./styled";
+import { VolumeAttributePanel } from "./VolumeAttributePanel";
 
 export function AttributePanel() {
   const [collapsed, setCollapsed] = useState(false);
@@ -12,7 +12,7 @@ export function AttributePanel() {
     <PanelContainer $collapsed={collapsed}>
       <Panel $collapsed={collapsed}>
         <CollapsibleSection title="Transfer Function">
-          <VolumeAppearanceControls />
+          <VolumeAttributePanel />
         </CollapsibleSection>
         <CollapsibleSection title="Crop">
           <CropBoxControls />

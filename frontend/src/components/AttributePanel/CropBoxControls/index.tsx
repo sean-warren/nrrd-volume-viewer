@@ -1,105 +1,79 @@
+import { useCallback } from "react";
 import { RangeSlider } from "components/RangeSlider";
+import { Checkbox } from "shared/components";
 import { useVolumeStore } from "store/volumeStore";
-import {
-  Checkbox,
-  CheckboxContainer,
-  CheckboxLabel,
-} from "../VolumeAppearanceControls/styled";
+
+type Axis = 0 | 1 | 2;
+
+const AXIS_LABELS: Record<Axis, string> = {
+  0: "X Range",
+  1: "Y Range",
+  2: "Z Range",
+};
 
 export function CropBoxControls() {
   const cropBox = useVolumeStore((s) => s.renderingSettings.cropBox);
   const updateCropBox = useVolumeStore((s) => s.updateCropBox);
 
-  // Convert center + extents to min/max for UI
-  const minX = cropBox.center[0] - cropBox.extents[0] / 2;
-  const maxX = cropBox.center[0] + cropBox.extents[0] / 2;
-  const minY = cropBox.center[1] - cropBox.extents[1] / 2;
-  const maxY = cropBox.center[1] + cropBox.extents[1] / 2;
-  const minZ = cropBox.center[2] - cropBox.extents[2] / 2;
-  const maxZ = cropBox.center[2] + cropBox.extents[2] / 2;
-
-  const handleXChange = (newMin: number, newMax: number) => {
-    const center: [number, number, number] = [
-      (newMin + newMax) / 2,
-      cropBox.center[1],
-      cropBox.center[2],
-    ];
-    const extents: [number, number, number] = [
-      newMax - newMin,
-      cropBox.extents[1],
-      cropBox.extents[2],
-    ];
-    updateCropBox({ center, extents });
+  // Convert center + extents to min/max for a given axis
+  const getRange = (axis: Axis): [number, number] => {
+    const halfExtent = cropBox.extents[axis] / 2;
+    return [cropBox.center[axis] - halfExtent, cropBox.center[axis] + halfExtent];
   };
 
-  const handleYChange = (newMin: number, newMax: number) => {
-    const center: [number, number, number] = [
-      cropBox.center[0],
-      (newMin + newMax) / 2,
-      cropBox.center[2],
-    ];
-    const extents: [number, number, number] = [
-      cropBox.extents[0],
-      newMax - newMin,
-      cropBox.extents[2],
-    ];
-    updateCropBox({ center, extents });
-  };
+  // Create handler for a specific axis
+  const handleAxisChange = useCallback(
+    (axis: Axis) => (newMin: number, newMax: number) => {
+      const center = [...cropBox.center] as [number, number, number];
+      const extents = [...cropBox.extents] as [number, number, number];
+      center[axis] = (newMin + newMax) / 2;
+      extents[axis] = newMax - newMin;
+      updateCropBox({ center, extents });
+    },
+    [cropBox.center, cropBox.extents, updateCropBox]
+  );
 
-  const handleZChange = (newMin: number, newMax: number) => {
-    const center: [number, number, number] = [
-      cropBox.center[0],
-      cropBox.center[1],
-      (newMin + newMax) / 2,
-    ];
-    const extents: [number, number, number] = [
-      cropBox.extents[0],
-      cropBox.extents[1],
-      newMax - newMin,
-    ];
-    updateCropBox({ center, extents });
-  };
+  const [minX, maxX] = getRange(0);
+  const [minY, maxY] = getRange(1);
+  const [minZ, maxZ] = getRange(2);
 
   return (
     <div>
-      <CheckboxContainer>
-        <Checkbox
-          type="checkbox"
-          checked={cropBox.enabled}
-          onChange={(e) => updateCropBox({ enabled: e.target.checked })}
-        />
-        <CheckboxLabel>Enable crop box</CheckboxLabel>
-      </CheckboxContainer>
+      <Checkbox
+        label="Enable crop box"
+        checked={cropBox.enabled}
+        onChange={(checked) => updateCropBox({ enabled: checked })}
+      />
 
       <RangeSlider
-        label="X Range"
+        label={AXIS_LABELS[0]}
         min={0}
         max={1}
         minValue={minX}
         maxValue={maxX}
         minGap={0.01}
         disabled={!cropBox.enabled}
-        onChange={handleXChange}
+        onChange={handleAxisChange(0)}
       />
       <RangeSlider
-        label="Y Range"
+        label={AXIS_LABELS[1]}
         min={0}
         max={1}
         minValue={minY}
         maxValue={maxY}
         minGap={0.01}
         disabled={!cropBox.enabled}
-        onChange={handleYChange}
+        onChange={handleAxisChange(1)}
       />
       <RangeSlider
-        label="Z Range"
+        label={AXIS_LABELS[2]}
         min={0}
         max={1}
         minValue={minZ}
         maxValue={maxZ}
         minGap={0.01}
         disabled={!cropBox.enabled}
-        onChange={handleZChange}
+        onChange={handleAxisChange(2)}
       />
     </div>
   );

@@ -1,23 +1,6 @@
 import styled from "styled-components";
 import { theme } from "styles/theme";
 
-export const Row = styled.div`
-  display: flex;
-  flex-direction: column;
-  gap: ${theme.spacing.xs};
-`;
-
-export const Header = styled.div`
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-`;
-
-export const Label = styled.label`
-  color: ${theme.colors.textSecondary};
-  font-size: ${theme.fontSize.sm};
-`;
-
 export const Container = styled.div`
   display: flex;
   align-items: center;

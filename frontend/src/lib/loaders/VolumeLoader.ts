@@ -1,8 +1,8 @@
 import { computeGradientMagnitudeAsync } from "lib/gradientMagnitude";
 import { computeHistogram } from "lib/histogram";
-import { logDebug } from "lib/logger";
+import { logDebug, logError } from "lib/logger";
 import {
-  defaultAppearance,
+  defaultAttributes,
   generateVolumeId,
   useVolumeStore,
 } from "store/volumeStore";
@@ -75,7 +75,7 @@ const createVolumeState = (
   const texture = createVolumeTexture(volumeData.voxels, volumeData.shape);
   const shape = volumeData.shape;
   const voxelSize = volumeData.voxelSize;
-  const appearance = { ...defaultAppearance };
+  const attributes = { ...defaultAttributes };
 
   // Compute histogram for UI visualization (fast, do sync)
   const histogram = computeHistogram(volumeData.voxels);
@@ -108,7 +108,7 @@ const createVolumeState = (
       });
     })
     .catch((error) => {
-      console.error("Failed to compute gradient magnitude:", error);
+      logError("Failed to compute gradient magnitude:", error);
       useVolumeStore.getState().updateVolume(id, {
         gradientStatus: { computing: false, progress: 0, stage: "Failed" },
       });
@@ -120,7 +120,7 @@ const createVolumeState = (
     texture,
     shape,
     voxelSize,
-    appearance,
+    attributes,
     histogram,
     gradientStatus,
   };

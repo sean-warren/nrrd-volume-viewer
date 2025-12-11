@@ -4,9 +4,13 @@ export const logError = (...messages: Parameters<typeof console.error>) => {
   console.error(...messages);
 };
 
-export const logDebug = (...message: Parameters<typeof console.debug>) => {
+export const logWarn = (...messages: Parameters<typeof console.warn>) => {
+  console.warn(...messages);
+};
+
+export const logDebug = (...messages: Parameters<typeof console.debug>) => {
   if (IS_DEBUG) {
-    console.debug(message);
+    console.debug(...messages);
   }
 };
 

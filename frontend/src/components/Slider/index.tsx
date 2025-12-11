@@ -1,4 +1,4 @@
-import { EditableValue } from "components/TransferFunctionEditor/EditableValue";
+import { EditableValue } from "shared/components";
 import { useCallback } from "react";
 import {
   SliderContainer,
