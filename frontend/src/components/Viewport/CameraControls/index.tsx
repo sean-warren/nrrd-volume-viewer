@@ -78,7 +78,7 @@ export function CameraControls() {
   }, [setFrameloop]);
 
   const handleChange = useCallback(() => {
-    const q = camera.quaternion;
+    const q = camera.quaternion.clone().normalize();
     setCameraQuaternion([q.x, q.y, q.z, q.w]);
     invalidate();
   }, [camera, setCameraQuaternion, invalidate]);
@@ -104,7 +104,11 @@ export function CameraControls() {
   useEffect(() => {
     if (targetCameraQuaternion) {
       const targetQ = new Quaternion(...targetCameraQuaternion);
+      targetQ.normalize();
+
+      // Start from current camera position (not previous animation start)
       const startQ = camera.quaternion.clone();
+      startQ.normalize();
 
       // Ensure we take the shortest path - flip target if dot product is negative
       if (startQ.dot(targetQ) < 0) {
@@ -149,17 +153,19 @@ export function CameraControls() {
       (controls as any).update();
     }
 
-    // Update store (for ViewCube sync)
+    // Update store (for ViewCube sync) - normalize to prevent floating point drift
+    newQ.normalize();
     setCameraQuaternion([newQ.x, newQ.y, newQ.z, newQ.w]);
 
     // Check if done
     if (t >= 1) {
-      // Snap to exact target quaternion
-      camera.quaternion.copy(targetQ);
-      const finalUp = new Vector3(0, 1, 0).applyQuaternion(targetQ);
+      // Snap to exact target quaternion (already normalized)
+      const finalQ = targetQ.clone().normalize();
+      camera.quaternion.copy(finalQ);
+      const finalUp = new Vector3(0, 1, 0).applyQuaternion(finalQ);
       camera.up.copy(finalUp);
 
-      const finalDirection = new Vector3(0, 0, 1).applyQuaternion(targetQ);
+      const finalDirection = new Vector3(0, 0, 1).applyQuaternion(finalQ);
       camera.position.copy(finalDirection.multiplyScalar(distance));
       camera.updateMatrixWorld();
 
@@ -168,7 +174,7 @@ export function CameraControls() {
         (controls as any).update();
       }
 
-      setCameraQuaternion([targetQ.x, targetQ.y, targetQ.z, targetQ.w]);
+      setCameraQuaternion([finalQ.x, finalQ.y, finalQ.z, finalQ.w]);
 
       animationRef.current = null;
       setTargetCameraQuaternion(null);

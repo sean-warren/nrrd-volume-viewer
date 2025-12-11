@@ -31,6 +31,7 @@ export function getRotatedRollQuaternion(
 
   // Apply roll rotation to current quaternion
   const newQ = rollQ.multiply(q);
+  newQ.normalize();
 
   return [newQ.x, newQ.y, newQ.z, newQ.w];
 }
@@ -77,6 +78,7 @@ export function getRotatedCardinalQuaternion(
   }
 
   const newQ = rotationQ.multiply(q);
+  newQ.normalize();
   return [newQ.x, newQ.y, newQ.z, newQ.w];
 }
 

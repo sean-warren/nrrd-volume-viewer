@@ -60,7 +60,9 @@ function Cube() {
   useFrame(() => {
     if (meshRef.current) {
       const q = new Quaternion(...cameraQuaternion);
-      meshRef.current.quaternion.copy(q.invert());
+      q.normalize(); // Ensure quaternion is normalized to prevent distortion
+      q.invert();
+      meshRef.current.quaternion.copy(q);
     }
   });
 
