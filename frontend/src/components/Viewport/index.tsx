@@ -4,7 +4,7 @@ import { useVolumeStore } from "store/volumeStore";
 import { theme } from "styles/theme";
 import { VolumeRenderer } from "../ObjectViewer/renderers/VolumeRenderer";
 import { CameraControls } from "./CameraControls";
-import { GradientProgressIndicator } from "./GradientProgressIndicator";
+import { LoadingIndicator } from "./LoadingIndicator";
 import { CanvasContainer } from "./styled";
 
 export function Viewport() {
@@ -20,7 +20,7 @@ export function Viewport() {
 
         {activeVolumeId && <VolumeRenderer volumeId={activeVolumeId} />}
       </Canvas>
-      <GradientProgressIndicator />
+      <LoadingIndicator />
     </CanvasContainer>
   );
 }

@@ -25,8 +25,12 @@ interface VolumeStore {
   activeVolumeId: VolumeId | null;
   activeViewportId: ViewportId | null;
 
+  // Loading state
+  loadingVolume: boolean;
+
   // Volume actions
   addVolume: (volume: VolumeState) => void;
+  setLoadingVolume: (loading: boolean) => void;
   updateVolume: (id: VolumeId, partial: Partial<VolumeState>) => void;
   updateVolumeAttributes: (
     id: VolumeId,
@@ -91,12 +95,15 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
   renderingSettings: defaultRenderingSettings,
   activeVolumeId: null,
   activeViewportId: null,
+  loadingVolume: false,
 
   addVolume: (volume) =>
     set((state) => ({
       volumes: { ...state.volumes, [volume.id]: volume },
       activeVolumeId: state.activeVolumeId ?? volume.id,
     })),
+
+  setLoadingVolume: (loading) => set({ loadingVolume: loading }),
 
   updateVolume: (id, partial) =>
     set((state) => ({

@@ -4,16 +4,15 @@ import { useCallback, useEffect, useState } from "react";
 import { useVolumeStore } from "store/volumeStore";
 
 export function useLoadVolumeFromUrl(volumeUrl: string): {
-  loading: boolean;
   error: string | null;
 } {
-  const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const addVolume = useVolumeStore((state) => state.addVolume);
+  const setLoadingVolume = useVolumeStore((state) => state.setLoadingVolume);
 
   const handleLoadVolume = useCallback(async () => {
     try {
-      setLoading(true);
+      setLoadingVolume(true);
       setError(null);
       logDebug(`Loading volume from: ${volumeUrl}`);
       const volume = await loadVolume(volumeUrl);
@@ -23,13 +22,13 @@ export function useLoadVolumeFromUrl(volumeUrl: string): {
       logError("Failed to load volume:", error);
       setError(error.message);
     } finally {
-      setLoading(false);
+      setLoadingVolume(false);
     }
-  }, [volumeUrl, addVolume]);
+  }, [volumeUrl, addVolume, setLoadingVolume]);
 
   useEffect(() => {
     handleLoadVolume();
   }, [handleLoadVolume]);
 
-  return { loading, error };
+  return { error };
 }
