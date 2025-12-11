@@ -66,12 +66,14 @@ export const ArrowButton = styled(RotateButton)`
 export const ArrowUp = styled(ArrowButton)`
   top: -2px;
   left: 50%;
+  font-size: 18px;
   transform: translateX(-50%);
 `;
 
 export const ArrowDown = styled(ArrowButton)`
   bottom: -2px;
   left: 50%;
+  font-size: 18px;
   transform: translateX(-50%);
 `;
 
