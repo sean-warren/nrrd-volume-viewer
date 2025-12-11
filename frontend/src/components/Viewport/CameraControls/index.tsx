@@ -34,6 +34,16 @@ export function CameraControls() {
     return () => canvas.removeEventListener("wheel", handleWheel);
   }, [gl, camera, invalidate]);
 
+  // Invalidate on resize (needed for frameloop="demand")
+  useEffect(() => {
+    const canvas = gl.domElement;
+    const resizeObserver = new ResizeObserver(() => {
+      invalidate();
+    });
+    resizeObserver.observe(canvas);
+    return () => resizeObserver.disconnect();
+  }, [gl, invalidate]);
+
   const handleStart = useCallback(() => {
     setFrameloop("always");
   }, [setFrameloop]);

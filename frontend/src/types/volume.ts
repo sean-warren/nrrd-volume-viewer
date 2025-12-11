@@ -1,4 +1,4 @@
-import type { ColormapName } from "lib/textures/colormaps";
+import type { ColormapName } from "components/TransferFunctionEditor/colormaps";
 import type { Data3DTexture, WebGLRenderTarget } from "three";
 export type { ColormapName };
 

@@ -16,11 +16,6 @@ export const SliderLabel = styled.label`
   font-size: ${theme.fontSize.sm};
 `;
 
-export const SliderValue = styled.span`
-  color: ${theme.colors.textMuted};
-  font-size: ${theme.fontSize.sm};
-`;
-
 export const SliderInput = styled.input`
   width: 100%;
 `;

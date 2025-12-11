@@ -1,23 +1,16 @@
-import { ColormapRangeSlider } from "components/ColormapRangeSlider";
-import { HistogramRangeSlider } from "components/HistogramRangeSlider";
-import { Slider } from "components/Slider";
-import { useVolumeStore } from "store/volumeStore";
-import type { ColormapName } from "types";
 import {
-  NoVolumeMessage,
-  SectionTitle,
-  Select,
-  SelectContainer,
-  SelectLabel,
-} from "./styled";
+  TransferFunctionEditor,
+  type TransferFunctionValue,
+} from "components/TransferFunctionEditor";
+import type { TransferFunctionUpdater } from "components/TransferFunctionEditor/types";
+import { useCallback, useRef } from "react";
+import { useVolumeStore } from "store/volumeStore";
+import { NoVolumeMessage } from "./styled";
 
-const COLORMAP_OPTIONS: { value: ColormapName; label: string }[] = [
-  { value: "grayscale", label: "Grayscale" },
-  { value: "turbo", label: "Turbo" },
-  { value: "viridis", label: "Viridis" },
-  { value: "plasma", label: "Plasma" },
-];
-
+/**
+ * Volume appearance controls panel.
+ * Thin wrapper that connects TransferFunctionEditor to the volume store.
+ */
 export function VolumeAppearanceControls() {
   const activeVolumeId = useVolumeStore((state) => state.activeVolumeId);
   const volume = useVolumeStore((state) =>
@@ -27,77 +20,54 @@ export function VolumeAppearanceControls() {
     (state) => state.updateVolumeAppearance
   );
 
-  if (!activeVolumeId || !volume) {
+  // Use ref to avoid recreating handleChange when values change
+  const valueRef = useRef<TransferFunctionValue | null>(null);
+
+  // Map VolumeAppearance to TransferFunctionValue
+  const transferFunctionValue: TransferFunctionValue | null = volume
+    ? {
+        colormap: volume.appearance.colormap,
+        opacity: volume.appearance.opacity,
+        rangeMin: volume.appearance.rangeMin,
+        rangeMax: volume.appearance.rangeMax,
+        colormapMin: volume.appearance.colormapMin,
+        colormapMax: volume.appearance.colormapMax,
+      }
+    : null;
+
+  // Keep ref in sync
+  valueRef.current = transferFunctionValue;
+
+  // Stable callback that reads from ref
+  const handleChange = useCallback(
+    (updater: TransferFunctionUpdater) => {
+      if (!activeVolumeId || !valueRef.current) return;
+
+      // Handle functional update
+      const newValue =
+        typeof updater === "function" ? updater(valueRef.current) : updater;
+
+      updateVolumeAppearance(activeVolumeId, {
+        colormap: newValue.colormap,
+        opacity: newValue.opacity,
+        rangeMin: newValue.rangeMin,
+        rangeMax: newValue.rangeMax,
+        colormapMin: newValue.colormapMin,
+        colormapMax: newValue.colormapMax,
+      });
+    },
+    [activeVolumeId, updateVolumeAppearance]
+  );
+
+  if (!activeVolumeId || !volume || !transferFunctionValue) {
     return <NoVolumeMessage>No volume loaded</NoVolumeMessage>;
   }
 
-  const { opacity, rangeMin, rangeMax, colormap, colormapMin, colormapMax } =
-    volume.appearance;
-
   return (
-    <div>
-      <SectionTitle>Appearance</SectionTitle>
-
-      <SelectContainer>
-        <SelectLabel>Colormap</SelectLabel>
-        <Select
-          value={colormap}
-          onChange={(e: React.ChangeEvent<HTMLSelectElement>) =>
-            updateVolumeAppearance(activeVolumeId, {
-              colormap: e.target.value as ColormapName,
-            })
-          }
-        >
-          {COLORMAP_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>
-              {option.label}
-            </option>
-          ))}
-        </Select>
-      </SelectContainer>
-
-      <Slider
-        label="Opacity"
-        value={opacity}
-        min={0}
-        max={1}
-        step={0.01}
-        onChange={(value) =>
-          updateVolumeAppearance(activeVolumeId, { opacity: value })
-        }
-      />
-
-      <HistogramRangeSlider
-        label="Attenuation Range"
-        minValue={rangeMin}
-        maxValue={rangeMax}
-        min={0}
-        max={1}
-        minGap={0.01}
-        histogram={volume.histogram}
-        colormap={colormap}
-        colormapMin={colormapMin}
-        colormapMax={colormapMax}
-        onChange={(rangeMin, rangeMax) =>
-          updateVolumeAppearance(activeVolumeId, {
-            rangeMin,
-            rangeMax,
-          })
-        }
-      />
-
-      <ColormapRangeSlider
-        label="Colormap Range"
-        colormap={colormap}
-        minValue={colormapMin}
-        maxValue={colormapMax}
-        onChange={(colormapMin, colormapMax) =>
-          updateVolumeAppearance(activeVolumeId, {
-            colormapMin,
-            colormapMax,
-          })
-        }
-      />
-    </div>
+    <TransferFunctionEditor
+      value={transferFunctionValue}
+      histogram={volume.histogram}
+      onChange={handleChange}
+    />
   );
 }

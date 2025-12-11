@@ -4,7 +4,6 @@ import {
   Checkbox,
   CheckboxContainer,
   CheckboxLabel,
-  SectionTitle,
 } from "../VolumeAppearanceControls/styled";
 
 export function CropBoxControls() {
@@ -63,8 +62,6 @@ export function CropBoxControls() {
 
   return (
     <div>
-      <SectionTitle>Crop Box</SectionTitle>
-
       <CheckboxContainer>
         <Checkbox
           type="checkbox"
@@ -74,37 +71,36 @@ export function CropBoxControls() {
         <CheckboxLabel>Enable crop box</CheckboxLabel>
       </CheckboxContainer>
 
-      {cropBox.enabled && (
-        <>
-          <RangeSlider
-            label="X Range"
-            min={0}
-            max={1}
-            minValue={minX}
-            maxValue={maxX}
-            minGap={0.01}
-            onChange={handleXChange}
-          />
-          <RangeSlider
-            label="Y Range"
-            min={0}
-            max={1}
-            minValue={minY}
-            maxValue={maxY}
-            minGap={0.01}
-            onChange={handleYChange}
-          />
-          <RangeSlider
-            label="Z Range"
-            min={0}
-            max={1}
-            minValue={minZ}
-            maxValue={maxZ}
-            minGap={0.01}
-            onChange={handleZChange}
-          />
-        </>
-      )}
+      <RangeSlider
+        label="X Range"
+        min={0}
+        max={1}
+        minValue={minX}
+        maxValue={maxX}
+        minGap={0.01}
+        disabled={!cropBox.enabled}
+        onChange={handleXChange}
+      />
+      <RangeSlider
+        label="Y Range"
+        min={0}
+        max={1}
+        minValue={minY}
+        maxValue={maxY}
+        minGap={0.01}
+        disabled={!cropBox.enabled}
+        onChange={handleYChange}
+      />
+      <RangeSlider
+        label="Z Range"
+        min={0}
+        max={1}
+        minValue={minZ}
+        maxValue={maxZ}
+        minGap={0.01}
+        disabled={!cropBox.enabled}
+        onChange={handleZChange}
+      />
     </div>
   );
 }

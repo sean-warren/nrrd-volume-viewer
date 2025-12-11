@@ -1,10 +1,10 @@
+import { EditableRange } from "components/TransferFunctionEditor/EditableRange";
 import { useCallback, useRef } from "react";
 import {
   RangeHandle,
   RangeSliderContainer,
   RangeSliderHeader,
   RangeSliderLabel,
-  RangeSliderValues,
   RangeTrack,
   RangeTrackBackground,
   RangeTrackFill,
@@ -17,6 +17,7 @@ interface RangeSliderProps {
   min: number;
   max: number;
   minGap: number;
+  disabled?: boolean;
   onChange: (minValue: number, maxValue: number) => void;
 }
 
@@ -27,6 +28,7 @@ export const RangeSlider = ({
   min,
   max,
   minGap,
+  disabled = false,
   onChange,
 }: RangeSliderProps) => {
   const trackRef = useRef<HTMLDivElement>(null);
@@ -40,7 +42,9 @@ export const RangeSlider = ({
         0,
         Math.min(1, (clientX - rect.left) / rect.width)
       );
-      return min + percent * (max - min);
+      const value = min + percent * (max - min);
+      // Round to 3 decimal places to avoid floating point noise
+      return Math.round(value * 1000) / 1000;
     },
     [min, max]
   );
@@ -78,12 +82,17 @@ export const RangeSlider = ({
   const maxPercent = ((maxValue - min) / (max - min)) * 100;
 
   return (
-    <RangeSliderContainer>
+    <RangeSliderContainer $disabled={disabled}>
       <RangeSliderHeader>
         <RangeSliderLabel>{label}</RangeSliderLabel>
-        <RangeSliderValues>
-          {minValue.toFixed(2)} - {maxValue.toFixed(2)}
-        </RangeSliderValues>
+        <EditableRange
+          minValue={minValue}
+          maxValue={maxValue}
+          min={min}
+          max={max}
+          minGap={minGap}
+          onChange={onChange}
+        />
       </RangeSliderHeader>
       <RangeTrack ref={trackRef}>
         <RangeTrackBackground />

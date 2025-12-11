@@ -2,15 +2,15 @@ import styled from "styled-components";
 import { theme } from "styles/theme";
 
 export const Container = styled.div`
-  display: flex;
+  position: relative;
   width: 100vw;
   height: 100vh;
   overflow: hidden;
 `;
 
 export const ViewportWrapper = styled.div`
-  flex: 1;
-  position: relative;
+  position: absolute;
+  inset: 0;
 `;
 
 export const Overlay = styled.div<{ $error?: boolean }>`

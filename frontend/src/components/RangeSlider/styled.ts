@@ -1,8 +1,10 @@
 import styled from "styled-components";
 import { theme } from "styles/theme";
 
-export const RangeSliderContainer = styled.div`
+export const RangeSliderContainer = styled.div<{ $disabled?: boolean }>`
   margin-bottom: ${theme.spacing.md};
+  opacity: ${(p) => (p.$disabled ? 0.5 : 1)};
+  pointer-events: ${(p) => (p.$disabled ? "none" : "auto")};
 `;
 
 export const RangeSliderHeader = styled.div`
@@ -16,10 +18,6 @@ export const RangeSliderLabel = styled.label`
   font-size: ${theme.fontSize.sm};
 `;
 
-export const RangeSliderValues = styled.span`
-  color: ${theme.colors.textMuted};
-  font-size: ${theme.fontSize.sm};
-`;
 
 export const RangeTrack = styled.div`
   position: relative;

@@ -1,7 +1,9 @@
+import {
+  getColormapColor,
+  type ColormapName,
+} from "components/TransferFunctionEditor/colormaps";
 import type { DataTexture } from "three";
-import type { ColormapName } from "types";
-import { getColormapColor } from "./textures/colormaps";
-import { createRGBALUTTexture, LUT_SIZE } from "./textures/lib";
+import { createRGBALUTTexture, LUT_SIZE } from "./lut";
 
 export interface TransferFunctionParams {
   colormap: ColormapName;

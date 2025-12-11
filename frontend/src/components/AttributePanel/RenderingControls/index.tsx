@@ -9,7 +9,6 @@ import {
   Checkbox,
   CheckboxContainer,
   CheckboxLabel,
-  SectionTitle,
   Select,
   SelectContainer,
   SelectLabel,
@@ -70,8 +69,6 @@ export function RenderingControls() {
 
   return (
     <div>
-      <SectionTitle>Rendering</SectionTitle>
-
       <CheckboxContainer>
         <Checkbox
           type="checkbox"

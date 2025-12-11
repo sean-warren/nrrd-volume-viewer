@@ -48,8 +48,11 @@ export const CheckboxContainer = styled.label`
   display: flex;
   align-items: center;
   gap: ${theme.spacing.sm};
-  margin-bottom: ${theme.spacing.md};
   cursor: pointer;
+
+  &:not(:last-child) {
+    margin-bottom: ${theme.spacing.md};
+  }
 `;
 
 export const Checkbox = styled.input`

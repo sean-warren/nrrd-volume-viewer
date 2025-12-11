@@ -1,9 +1,10 @@
+import { EditableValue } from "components/TransferFunctionEditor/EditableValue";
+import { useCallback } from "react";
 import {
   SliderContainer,
   SliderHeader,
   SliderInput,
   SliderLabel,
-  SliderValue,
 } from "./styled";
 
 interface SliderProps {
@@ -23,11 +24,26 @@ export const Slider = ({
   step,
   onChange,
 }: SliderProps) => {
+  const handleSliderChange = useCallback(
+    (e: React.ChangeEvent<HTMLInputElement>) => {
+      // Round to avoid floating point noise
+      const newValue = Math.round(parseFloat(e.target.value) * 100) / 100;
+      onChange(newValue);
+    },
+    [onChange]
+  );
+
   return (
     <SliderContainer>
       <SliderHeader>
         <SliderLabel>{label}</SliderLabel>
-        <SliderValue>{value.toFixed(2)}</SliderValue>
+        <EditableValue
+          displayValue={value.toFixed(2)}
+          value={value}
+          min={min}
+          max={max}
+          onChange={onChange}
+        />
       </SliderHeader>
       <SliderInput
         type="range"
@@ -35,9 +51,7 @@ export const Slider = ({
         max={max}
         step={step}
         value={value}
-        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-          onChange(parseFloat(e.target.value))
-        }
+        onChange={handleSliderChange}
       />
     </SliderContainer>
   );
