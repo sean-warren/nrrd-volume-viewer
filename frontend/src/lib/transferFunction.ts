@@ -8,6 +8,8 @@ export interface TransferFunctionParams {
   opacity: number;
   rangeMin: number;
   rangeMax: number;
+  colormapMin: number;
+  colormapMax: number;
 }
 
 export interface RGBASample {
@@ -21,9 +23,11 @@ export interface RGBASample {
  * Core sampling function for the transfer function.
  * Used by both LUT generation and preview canvas rendering.
  *
- * The colormap is applied within the selected range [rangeMin, rangeMax],
- * mapping the range to the full colormap [0, 1]. Values outside the range
- * are transparent.
+ * The attenuation range [rangeMin, rangeMax] determines which density values
+ * are visible (values outside are transparent).
+ *
+ * The colormap range [colormapMin, colormapMax] determines which portion of
+ * the colormap is mapped to the visible density range.
  *
  * @param params - Transfer function parameters
  * @param t - Normalized value [0, 1] to sample at
@@ -33,17 +37,23 @@ export function sampleTransferFunction(
   params: TransferFunctionParams,
   t: number
 ): RGBASample {
-  const { colormap, opacity, rangeMin, rangeMax } = params;
+  const { colormap, opacity, rangeMin, rangeMax, colormapMin, colormapMax } =
+    params;
 
   // Determine alpha based on window range
-  const inWindow = t >= rangeMin && t <= rangeMax;
+  // Use strict > for lower bound so values exactly at rangeMin are excluded
+  const inWindow = t > rangeMin && t <= rangeMax;
   const a = inWindow ? Math.round(opacity * 255) : 0;
 
-  // Map t from [rangeMin, rangeMax] to [0, 1] for colormap lookup
-  // This ensures the full colormap is used within the selected range
+  // Map t from [rangeMin, rangeMax] to [0, 1], then scale to [colormapMin, colormapMax]
   const rangeWidth = rangeMax - rangeMin;
-  const colormapT =
+  const normalizedT =
     rangeWidth > 0 ? Math.max(0, Math.min(1, (t - rangeMin) / rangeWidth)) : 0;
+
+  // Map to the selected portion of the colormap
+  const colormapWidth = colormapMax - colormapMin;
+  const colormapT = colormapMin + normalizedT * colormapWidth;
+
   const [r, g, b] = getColormapColor(colormap, colormapT);
 
   return { r, g, b, a };

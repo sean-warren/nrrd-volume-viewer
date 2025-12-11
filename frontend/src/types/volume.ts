@@ -31,9 +31,13 @@ export interface VolumeParser {
 
 export interface VolumeAppearance {
   opacity: number;
+  /** Attenuation/density range - values outside are transparent */
   rangeMin: number;
   rangeMax: number;
   colormap: ColormapName;
+  /** Which portion of the colormap to use [0,1] */
+  colormapMin: number;
+  colormapMax: number;
 }
 
 export interface GradientComputeStatus {

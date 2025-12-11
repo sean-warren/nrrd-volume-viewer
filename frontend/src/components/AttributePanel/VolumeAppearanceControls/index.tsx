@@ -1,3 +1,4 @@
+import { ColormapRangeSlider } from "components/ColormapRangeSlider";
 import { HistogramRangeSlider } from "components/HistogramRangeSlider";
 import { Slider } from "components/Slider";
 import { useVolumeStore } from "store/volumeStore";
@@ -30,7 +31,8 @@ export function VolumeAppearanceControls() {
     return <NoVolumeMessage>No volume loaded</NoVolumeMessage>;
   }
 
-  const { opacity, rangeMin, rangeMax, colormap } = volume.appearance;
+  const { opacity, rangeMin, rangeMax, colormap, colormapMin, colormapMax } =
+    volume.appearance;
 
   return (
     <div>
@@ -66,7 +68,7 @@ export function VolumeAppearanceControls() {
       />
 
       <HistogramRangeSlider
-        label="Window"
+        label="Attenuation Range"
         minValue={rangeMin}
         maxValue={rangeMax}
         min={0}
@@ -74,10 +76,25 @@ export function VolumeAppearanceControls() {
         minGap={0.01}
         histogram={volume.histogram}
         colormap={colormap}
+        colormapMin={colormapMin}
+        colormapMax={colormapMax}
         onChange={(rangeMin, rangeMax) =>
           updateVolumeAppearance(activeVolumeId, {
-            rangeMin: rangeMin,
-            rangeMax: rangeMax,
+            rangeMin,
+            rangeMax,
+          })
+        }
+      />
+
+      <ColormapRangeSlider
+        label="Colormap Range"
+        colormap={colormap}
+        minValue={colormapMin}
+        maxValue={colormapMax}
+        onChange={(colormapMin, colormapMax) =>
+          updateVolumeAppearance(activeVolumeId, {
+            colormapMin,
+            colormapMax,
           })
         }
       />

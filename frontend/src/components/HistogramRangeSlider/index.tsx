@@ -112,6 +112,8 @@ interface HistogramRangeSliderProps {
   minGap: number;
   histogram?: Float32Array;
   colormap: ColormapName;
+  colormapMin: number;
+  colormapMax: number;
   onChange: (minValue: number, maxValue: number) => void;
 }
 
@@ -124,6 +126,8 @@ export function HistogramRangeSlider({
   minGap,
   histogram,
   colormap,
+  colormapMin,
+  colormapMax,
   onChange,
 }: HistogramRangeSliderProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -153,27 +157,8 @@ export function HistogramRangeSlider({
     ctx.fillStyle = "rgb(30, 30, 30)";
     ctx.fillRect(0, 0, width, height);
 
-    // Draw colormap as bottom strip - only within the selected range
-    const colormapHeight = 20;
-    const colormapY = height - colormapHeight;
-
-    for (let x = 0; x < width; x++) {
-      const t = x / width; // Position in [0, 1]
-
-      if (t >= minValue && t <= maxValue) {
-        // Map t from [minValue, maxValue] to [0, 1] for colormap lookup
-        const colormapT = (t - minValue) / (maxValue - minValue);
-        const [r, g, b] = getColormapColor(colormap, colormapT);
-        ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
-      } else {
-        // Outside range - draw dark gray
-        ctx.fillStyle = "rgb(50, 50, 50)";
-      }
-      ctx.fillRect(x, colormapY, 1, colormapHeight);
-    }
-
-    // Draw histogram above the colormap strip
-    const histogramHeight = height - colormapHeight - 8; // Leave gap above colormap
+    // Draw histogram
+    const histogramHeight = height - 8; // Small padding
 
     if (histogram && histogram.length > 0) {
       const binWidth = width / histogram.length;
@@ -197,11 +182,12 @@ export function HistogramRangeSlider({
 
         // Use colormap color for bars in range, gray for out of range
         if (inRange) {
-          const colormapT = (t - minValue) / (maxValue - minValue);
+          const normalizedT = (t - minValue) / (maxValue - minValue);
+          const colormapT = colormapMin + normalizedT * (colormapMax - colormapMin);
           const [r, g, b] = getColormapColor(colormap, colormapT);
           ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
         } else {
-          ctx.fillStyle = "rgba(100, 100, 100, 0.6)";
+          ctx.fillStyle = "rgba(100, 100, 100, 0.4)";
         }
 
         // Calculate bar height based on scale mode
@@ -225,7 +211,7 @@ export function HistogramRangeSlider({
         ctx.fillRect(x, y, Math.max(1, binWidth - 0.5), binHeight);
       }
     }
-  }, [histogram, colormap, minValue, maxValue, useLogScale]);
+  }, [histogram, colormap, colormapMin, colormapMax, minValue, maxValue, useLogScale]);
 
   const getValueFromPosition = useCallback(
     (clientX: number): number => {

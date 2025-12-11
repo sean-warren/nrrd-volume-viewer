@@ -57,6 +57,8 @@ export const defaultAppearance: VolumeAppearance = {
   rangeMin: 0.5,
   rangeMax: 1.0,
   colormap: "turbo",
+  colormapMin: 0,
+  colormapMax: 1,
 };
 
 export const defaultCropBox: CropBox = {

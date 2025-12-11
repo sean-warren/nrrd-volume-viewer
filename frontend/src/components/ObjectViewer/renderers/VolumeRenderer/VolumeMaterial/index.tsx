@@ -59,7 +59,7 @@ export function VolumeMaterial({ volume }: Props) {
   const cropBox = useVolumeStore((s) => s.renderingSettings.cropBox);
 
   const {
-    appearance: { colormap, opacity, rangeMin, rangeMax },
+    appearance: { colormap, opacity, rangeMin, rangeMax, colormapMin, colormapMax },
   } = volume;
 
   const transferFunctionParams = useMemo(
@@ -68,8 +68,10 @@ export function VolumeMaterial({ volume }: Props) {
       opacity,
       rangeMin,
       rangeMax,
+      colormapMin,
+      colormapMax,
     }),
-    [colormap, opacity, rangeMin, rangeMax]
+    [colormap, opacity, rangeMin, rangeMax, colormapMin, colormapMax]
   );
 
   const transferFunctionTexture = useMemo(
