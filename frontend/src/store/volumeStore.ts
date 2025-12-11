@@ -28,6 +28,11 @@ interface VolumeStore {
   // Loading state
   loadingVolume: boolean;
 
+  // Camera state (for ViewCube sync)
+  cameraQuaternion: [number, number, number, number];
+  targetCameraQuaternion: [number, number, number, number] | null;
+  targetZoom: number | null;
+
   // Volume actions
   addVolume: (volume: VolumeState) => void;
   setLoadingVolume: (loading: boolean) => void;
@@ -54,6 +59,11 @@ interface VolumeStore {
   setAdaptiveStepping: (enabled: boolean) => void;
   setCropBox: (cropBox: CropBox) => void;
   updateCropBox: (partial: Partial<CropBox>) => void;
+
+  // Camera actions
+  setCameraQuaternion: (q: [number, number, number, number]) => void;
+  setTargetCameraQuaternion: (q: [number, number, number, number] | null) => void;
+  setTargetZoom: (zoom: number | null) => void;
 }
 
 export const defaultAttributes: VolumeAttributes = {
@@ -96,6 +106,9 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
   activeVolumeId: null,
   activeViewportId: null,
   loadingVolume: false,
+  cameraQuaternion: [0, 0, 0, 1], // Identity quaternion [x, y, z, w]
+  targetCameraQuaternion: null,
+  targetZoom: null,
 
   addVolume: (volume) =>
     set((state) => ({
@@ -223,4 +236,8 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
         },
       },
     })),
+
+  setCameraQuaternion: (q) => set({ cameraQuaternion: q }),
+  setTargetCameraQuaternion: (q) => set({ targetCameraQuaternion: q }),
+  setTargetZoom: (zoom) => set({ targetZoom: zoom }),
 }));

@@ -8,6 +8,11 @@ export const PanelContainer = styled.div<{ $collapsed: boolean }>`
   height: 100%;
   z-index: 100;
   display: flex;
+  pointer-events: none;
+
+  > * {
+    pointer-events: auto;
+  }
 `;
 
 export const Panel = styled.div<{ $collapsed: boolean }>`

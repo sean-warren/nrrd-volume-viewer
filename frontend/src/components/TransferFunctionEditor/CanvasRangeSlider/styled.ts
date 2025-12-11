@@ -44,7 +44,7 @@ export const Handle = styled.div.attrs<{ $position: number }>((props) => ({
     left: 50%;
     transform: translate(-50%, -50%);
     width: 12px;
-    height: 24px;
+    height: 12px;
     background: ${theme.colors.text};
     border: 2px solid ${theme.colors.accent};
     border-radius: 3px;

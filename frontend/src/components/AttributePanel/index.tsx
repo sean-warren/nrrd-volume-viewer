@@ -1,13 +1,15 @@
-import { useState } from "react";
 import { CollapsibleSection } from "./CollapsibleSection";
 import { CropBoxControls } from "./CropBoxControls";
 import { RenderingControls } from "./RenderingControls";
 import { CollapseButton, Panel, PanelContainer } from "./styled";
 import { VolumeAttributePanel } from "./VolumeAttributePanel";
 
-export function AttributePanel() {
-  const [collapsed, setCollapsed] = useState(false);
+interface AttributePanelProps {
+  collapsed: boolean;
+  onToggle: (collapsed: boolean) => void;
+}
 
+export function AttributePanel({ collapsed, onToggle }: AttributePanelProps) {
   return (
     <PanelContainer $collapsed={collapsed}>
       <Panel $collapsed={collapsed}>
@@ -23,7 +25,7 @@ export function AttributePanel() {
       </Panel>
       <CollapseButton
         $collapsed={collapsed}
-        onClick={() => setCollapsed(!collapsed)}
+        onClick={() => onToggle(!collapsed)}
         title={collapsed ? "Show panel" : "Hide panel"}
       >
         {collapsed ? "<" : ">"}
