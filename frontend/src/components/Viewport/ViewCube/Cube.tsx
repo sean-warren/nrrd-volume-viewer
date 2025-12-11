@@ -1,0 +1,72 @@
+import { useFrame, useThree } from "@react-three/fiber";
+import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useVolumeStore } from "shared/store/volumeStore";
+import { Mesh, MeshStandardMaterial, Quaternion } from "three";
+import type { FaceIndex, QuaternionTuple } from "./lib";
+import {
+  AXIS_COLORS,
+  FACE_LABELS,
+  createFaceTexture,
+  getQuaternionForFace,
+} from "./lib";
+
+/**
+ * Interactive 3D cube that displays axis-labeled faces and responds to clicks.
+ * The cube's rotation is synchronized with the main viewport camera (inverted).
+ */
+export function Cube() {
+  const meshRef = useRef<Mesh>(null);
+  const cameraQuaternion = useVolumeStore((s) => s.cameraQuaternion);
+  const setTargetCameraQuaternion = useVolumeStore((s) => s.setTargetCameraQuaternion);
+  const invalidate = useThree((s) => s.invalidate);
+
+  // Create face materials once (order matches BoxGeometry: +X, -X, +Y, -Y, +Z, -Z)
+  const materials = useMemo(
+    () =>
+      [
+        createFaceTexture(FACE_LABELS.positiveX, AXIS_COLORS.x),
+        createFaceTexture(FACE_LABELS.negativeX, AXIS_COLORS.x),
+        createFaceTexture(FACE_LABELS.positiveY, AXIS_COLORS.y),
+        createFaceTexture(FACE_LABELS.negativeY, AXIS_COLORS.y),
+        createFaceTexture(FACE_LABELS.positiveZ, AXIS_COLORS.z),
+        createFaceTexture(FACE_LABELS.negativeZ, AXIS_COLORS.z),
+      ].map(
+        (texture) =>
+          new MeshStandardMaterial({ map: texture, roughness: 0.8, metalness: 0 })
+      ),
+    []
+  );
+
+  // Request re-render when camera orientation changes
+  useEffect(() => {
+    invalidate();
+  }, [cameraQuaternion, invalidate]);
+
+  // Sync cube rotation with camera (inverted so cube shows what camera sees)
+  useFrame(() => {
+    if (!meshRef.current) return;
+
+    const q = new Quaternion(...cameraQuaternion).normalize().invert();
+    meshRef.current.quaternion.copy(q);
+  });
+
+  const handleClick = useCallback(
+    (event: { stopPropagation: () => void; faceIndex?: number }) => {
+      event.stopPropagation();
+      if (event.faceIndex === undefined) return;
+
+      // BoxGeometry uses 2 triangles per face, so divide by 2 to get face index
+      const faceIndex = Math.floor(event.faceIndex / 2) as FaceIndex;
+      const targetQ = getQuaternionForFace(faceIndex);
+      const tuple: QuaternionTuple = [targetQ.x, targetQ.y, targetQ.z, targetQ.w];
+      setTargetCameraQuaternion(tuple);
+    },
+    [setTargetCameraQuaternion]
+  );
+
+  return (
+    <mesh ref={meshRef} material={materials} onClick={handleClick}>
+      <boxGeometry args={[1, 1, 1]} />
+    </mesh>
+  );
+}
