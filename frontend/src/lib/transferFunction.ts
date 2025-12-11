@@ -21,6 +21,10 @@ export interface RGBASample {
  * Core sampling function for the transfer function.
  * Used by both LUT generation and preview canvas rendering.
  *
+ * The colormap is applied within the selected range [rangeMin, rangeMax],
+ * mapping the range to the full colormap [0, 1]. Values outside the range
+ * are transparent.
+ *
  * @param params - Transfer function parameters
  * @param t - Normalized value [0, 1] to sample at
  * @returns RGBA values in [0, 255] range
@@ -35,8 +39,12 @@ export function sampleTransferFunction(
   const inWindow = t >= rangeMin && t <= rangeMax;
   const a = inWindow ? Math.round(opacity * 255) : 0;
 
-  // Sample colormap at t position
-  const [r, g, b] = getColormapColor(colormap, t);
+  // Map t from [rangeMin, rangeMax] to [0, 1] for colormap lookup
+  // This ensures the full colormap is used within the selected range
+  const rangeWidth = rangeMax - rangeMin;
+  const colormapT =
+    rangeWidth > 0 ? Math.max(0, Math.min(1, (t - rangeMin) / rangeWidth)) : 0;
+  const [r, g, b] = getColormapColor(colormap, colormapT);
 
   return { r, g, b, a };
 }

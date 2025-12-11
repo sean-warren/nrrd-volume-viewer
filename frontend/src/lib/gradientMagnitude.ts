@@ -5,19 +5,8 @@
  * High gradient regions (edges/surfaces) indicate where smaller step sizes
  * should be used for detail; low gradient regions allow larger steps.
  *
- * Applies a small Gaussian blur before computing gradients to reduce noise.
- * Uses central differences for interior voxels, forward/backward differences
- * at boundaries. Results are normalized using 0.2%-99.8% of the range
- * to be robust against outliers, then stored as Uint8.
+ * Provides both sync and async (Web Worker) versions.
  */
-
-// Range thresholds for robust normalization (as percent of min-max range)
-const LOW_PERCENT = 0.002; // 0.2%
-const HIGH_PERCENT = 0.998; // 99.8%
-
-// 1D Gaussian kernel weights for separable 3-tap blur (σ ≈ 0.85)
-// Weights: [0.25, 0.5, 0.25] - simple binomial kernel
-const BLUR_WEIGHTS = [0.25, 0.5, 0.25];
 
 import {
   ClampToEdgeWrapping,
@@ -26,11 +15,89 @@ import {
   RedFormat,
   UnsignedByteType,
 } from "three";
+import type {
+  GradientWorkerInput,
+  GradientWorkerOutput,
+} from "./workers/gradientMagnitude.worker";
 
 export interface GradientMagnitudeResult {
   texture: Data3DTexture;
   maxGradient: number;
 }
+
+export interface GradientComputeProgress {
+  progress: number;
+  stage: string;
+}
+
+/**
+ * Create a 3D texture from gradient data
+ */
+function createGradientTexture(
+  gradients: Uint8Array,
+  shape: [number, number, number]
+): Data3DTexture {
+  const [width, height, depth] = shape;
+  const texture = new Data3DTexture(gradients, width, height, depth);
+  texture.format = RedFormat;
+  texture.type = UnsignedByteType;
+  texture.minFilter = LinearFilter;
+  texture.magFilter = LinearFilter;
+  texture.wrapS = ClampToEdgeWrapping;
+  texture.wrapT = ClampToEdgeWrapping;
+  texture.wrapR = ClampToEdgeWrapping;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+/**
+ * Compute gradient magnitude asynchronously using a Web Worker.
+ * Returns a promise that resolves when computation is complete.
+ * Optionally accepts a progress callback.
+ */
+export function computeGradientMagnitudeAsync(
+  voxels: Uint8Array,
+  shape: [number, number, number],
+  onProgress?: (progress: GradientComputeProgress) => void
+): Promise<GradientMagnitudeResult> {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(
+      new URL("./workers/gradientMagnitude.worker.ts", import.meta.url),
+      { type: "module" }
+    );
+
+    worker.onmessage = (e: MessageEvent<GradientWorkerOutput>) => {
+      const data = e.data;
+
+      if (data.type === "progress") {
+        onProgress?.({ progress: data.progress, stage: data.stage });
+      } else if (data.type === "complete") {
+        const texture = createGradientTexture(data.gradients, data.shape);
+        worker.terminate();
+        resolve({ texture, maxGradient: data.maxGradient });
+      }
+    };
+
+    worker.onerror = (error) => {
+      worker.terminate();
+      reject(error);
+    };
+
+    // Transfer the voxel buffer to avoid copying
+    const voxelsCopy = new Uint8Array(voxels);
+    const input: GradientWorkerInput = { voxels: voxelsCopy, shape };
+    worker.postMessage(input, [voxelsCopy.buffer]);
+  });
+}
+
+// Keep synchronous version for backwards compatibility
+// Range thresholds for robust normalization (as percent of min-max range)
+const LOW_PERCENT = 0.002; // 0.2%
+const HIGH_PERCENT = 0.998; // 99.8%
+
+// 1D Gaussian kernel weights for separable 3-tap blur (σ ≈ 0.85)
+// Weights: [0.25, 0.5, 0.25] - simple binomial kernel
+const BLUR_WEIGHTS = [0.25, 0.5, 0.25];
 
 /**
  * Compute gradient magnitude for each voxel in the volume.

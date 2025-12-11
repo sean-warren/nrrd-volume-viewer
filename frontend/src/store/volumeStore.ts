@@ -1,5 +1,7 @@
 import type {
+  CropBox,
   JitterMethod,
+  MacroCellSize,
   RenderingSettings,
   StepSizeMultiplier,
   ViewportId,
@@ -44,7 +46,10 @@ interface VolumeStore {
   setVolumeFilter: (filter: VolumeFilter) => void;
   setOccupancySkipping: (enabled: boolean) => void;
   setOccupancyDebugMode: (enabled: boolean) => void;
+  setMacroCellSize: (size: MacroCellSize) => void;
   setAdaptiveStepping: (enabled: boolean) => void;
+  setCropBox: (cropBox: CropBox) => void;
+  updateCropBox: (partial: Partial<CropBox>) => void;
 }
 
 export const defaultAppearance: VolumeAppearance = {
@@ -54,13 +59,22 @@ export const defaultAppearance: VolumeAppearance = {
   colormap: "turbo",
 };
 
+export const defaultCropBox: CropBox = {
+  enabled: false,
+  center: [0.5, 0.5, 0.5],
+  orientation: [1, 0, 0, 0], // Identity quaternion (w, x, y, z)
+  extents: [1, 1, 1],
+};
+
 export const defaultRenderingSettings: RenderingSettings = {
-  jitterMethod: "ign",
+  jitterMethod: "wang_hash",
   stepSizeMultiplier: 1,
   volumeFilter: "linear",
   occupancySkipping: true,
   occupancyDebugMode: false,
+  macroCellSize: 16,
   adaptiveStepping: true,
+  cropBox: defaultCropBox,
 };
 
 export const generateVolumeId = (): VolumeId =>
@@ -166,11 +180,38 @@ export const useVolumeStore = create<VolumeStore>((set) => ({
       },
     })),
 
+  setMacroCellSize: (size) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        macroCellSize: size,
+      },
+    })),
+
   setAdaptiveStepping: (enabled) =>
     set((state) => ({
       renderingSettings: {
         ...state.renderingSettings,
         adaptiveStepping: enabled,
+      },
+    })),
+
+  setCropBox: (cropBox) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        cropBox,
+      },
+    })),
+
+  updateCropBox: (partial) =>
+    set((state) => ({
+      renderingSettings: {
+        ...state.renderingSettings,
+        cropBox: {
+          ...state.renderingSettings.cropBox,
+          ...partial,
+        },
       },
     })),
 }));

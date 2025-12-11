@@ -1,5 +1,10 @@
 import { useVolumeStore } from "store/volumeStore";
-import type { JitterMethod, StepSizeMultiplier, VolumeFilter } from "types";
+import type {
+  JitterMethod,
+  MacroCellSize,
+  StepSizeMultiplier,
+  VolumeFilter,
+} from "types";
 import {
   Checkbox,
   CheckboxContainer,
@@ -30,6 +35,13 @@ const VOLUME_FILTER_OPTIONS: { value: VolumeFilter; label: string }[] = [
   { value: "nearest", label: "Nearest (Sharp)" },
 ];
 
+const MACRO_CELL_SIZE_OPTIONS: { value: MacroCellSize; label: string }[] = [
+  { value: 4, label: "4 (Fine)" },
+  { value: 8, label: "8" },
+  { value: 16, label: "16 (Default)" },
+  { value: 32, label: "32 (Coarse)" },
+];
+
 export function RenderingControls() {
   const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
   const setJitterMethod = useVolumeStore((s) => s.setJitterMethod);
@@ -51,6 +63,10 @@ export function RenderingControls() {
     (s) => s.renderingSettings.occupancyDebugMode
   );
   const setOccupancyDebugMode = useVolumeStore((s) => s.setOccupancyDebugMode);
+  const macroCellSize = useVolumeStore(
+    (s) => s.renderingSettings.macroCellSize
+  );
+  const setMacroCellSize = useVolumeStore((s) => s.setMacroCellSize);
 
   return (
     <div>
@@ -120,14 +136,32 @@ export function RenderingControls() {
       </CheckboxContainer>
 
       {occupancySkipping && (
-        <CheckboxContainer>
-          <Checkbox
-            type="checkbox"
-            checked={occupancyDebugMode}
-            onChange={(e) => setOccupancyDebugMode(e.target.checked)}
-          />
-          <CheckboxLabel>Show occupancy grid debug</CheckboxLabel>
-        </CheckboxContainer>
+        <>
+          <SelectContainer>
+            <SelectLabel>Grid Cell Size</SelectLabel>
+            <Select
+              value={macroCellSize}
+              onChange={(e) =>
+                setMacroCellSize(Number(e.target.value) as MacroCellSize)
+              }
+            >
+              {MACRO_CELL_SIZE_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </Select>
+          </SelectContainer>
+
+          <CheckboxContainer>
+            <Checkbox
+              type="checkbox"
+              checked={occupancyDebugMode}
+              onChange={(e) => setOccupancyDebugMode(e.target.checked)}
+            />
+            <CheckboxLabel>Show occupancy grid debug</CheckboxLabel>
+          </CheckboxContainer>
+        </>
       )}
     </div>
   );

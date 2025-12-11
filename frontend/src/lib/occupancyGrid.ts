@@ -23,7 +23,7 @@ import {
   Vector3,
   Vector4,
   WebGLRenderTarget,
-  WebGLRenderer,
+  type WebGLRenderer,
 } from "three";
 import type { OccupancyGridState as OccupancyGrid } from "types";
 import occupancyFragmentShader from "./shaders/occupancy.frag.glsl?raw";

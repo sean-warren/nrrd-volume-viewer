@@ -1,6 +1,11 @@
-import { computeGradientMagnitude } from "lib/gradientMagnitude";
+import { computeGradientMagnitudeAsync } from "lib/gradientMagnitude";
+import { computeHistogram } from "lib/histogram";
 import { logDebug } from "lib/logger";
-import { defaultAppearance, generateVolumeId } from "store/volumeStore";
+import {
+  defaultAppearance,
+  generateVolumeId,
+  useVolumeStore,
+} from "store/volumeStore";
 import {
   ClampToEdgeWrapping,
   Data3DTexture,
@@ -59,7 +64,7 @@ export async function loadVolume(url: string): Promise<VolumeState> {
  *
  * @param url - The URL of the volume
  * @param volumeData - The volume data
- * @returns The VolumeState object
+ * @returns The VolumeState object (gradient texture computed async)
  */
 const createVolumeState = (
   url: string,
@@ -72,14 +77,53 @@ const createVolumeState = (
   const voxelSize = volumeData.voxelSize;
   const appearance = { ...defaultAppearance };
 
-  // Compute gradient magnitude for adaptive step sizing
-  const { texture: gradientTexture, maxGradient } = computeGradientMagnitude(
-    volumeData.voxels,
-    volumeData.shape
-  );
-  logDebug(`Computed gradient magnitude (max: ${maxGradient.toFixed(2)})`);
+  // Compute histogram for UI visualization (fast, do sync)
+  const histogram = computeHistogram(volumeData.voxels);
+  logDebug(`Computed histogram (256 bins)`);
 
-  return { id, name, texture, shape, voxelSize, appearance, gradientTexture };
+  // Initial gradient status
+  const gradientStatus = {
+    computing: true,
+    progress: 0,
+    stage: "Starting",
+  };
+
+  // Start async gradient computation - will update store when ready
+  computeGradientMagnitudeAsync(
+    volumeData.voxels,
+    volumeData.shape,
+    // Progress callback
+    ({ progress, stage }) => {
+      useVolumeStore.getState().updateVolume(id, {
+        gradientStatus: { computing: true, progress, stage },
+      });
+    }
+  )
+    .then(({ texture: gradientTexture, maxGradient }) => {
+      logDebug(`Computed gradient magnitude (max: ${maxGradient.toFixed(2)})`);
+      // Update the volume in the store with the gradient texture and clear status
+      useVolumeStore.getState().updateVolume(id, {
+        gradientTexture,
+        gradientStatus: { computing: false, progress: 1, stage: "Complete" },
+      });
+    })
+    .catch((error) => {
+      console.error("Failed to compute gradient magnitude:", error);
+      useVolumeStore.getState().updateVolume(id, {
+        gradientStatus: { computing: false, progress: 0, stage: "Failed" },
+      });
+    });
+
+  return {
+    id,
+    name,
+    texture,
+    shape,
+    voxelSize,
+    appearance,
+    histogram,
+    gradientStatus,
+  };
 };
 
 /**

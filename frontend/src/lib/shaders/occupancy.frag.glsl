@@ -33,13 +33,16 @@ void main() {
   int cz = py / gridY;
 
   // Calculate voxel bounds for this cell
-  int x0 = int(float(cx) * uMacroSize);
-  int y0 = int(float(cy) * uMacroSize);
-  int z0 = int(float(cz) * uMacroSize);
+  // Expand by 1 voxel on each side to account for trilinear interpolation
+  // at cell boundaries - without this, samples at boundaries can blend in
+  // values from neighboring cells that weren't included in min/max calculation
+  int x0 = max(int(float(cx) * uMacroSize) - 1, 0);
+  int y0 = max(int(float(cy) * uMacroSize) - 1, 0);
+  int z0 = max(int(float(cz) * uMacroSize) - 1, 0);
 
-  int x1 = min(x0 + int(uMacroSize), int(uVolumeDims.x));
-  int y1 = min(y0 + int(uMacroSize), int(uVolumeDims.y));
-  int z1 = min(z0 + int(uMacroSize), int(uVolumeDims.z));
+  int x1 = min(int(float(cx + 1) * uMacroSize) + 1, int(uVolumeDims.x));
+  int y1 = min(int(float(cy + 1) * uMacroSize) + 1, int(uVolumeDims.y));
+  int z1 = min(int(float(cz + 1) * uMacroSize) + 1, int(uVolumeDims.z));
 
   // Initialize min/max
   float minVal = 1.0;

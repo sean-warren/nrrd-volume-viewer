@@ -4,13 +4,14 @@ import { useVolumeStore } from "store/volumeStore";
 import { theme } from "styles/theme";
 import { VolumeRenderer } from "../ObjectViewer/renderers/VolumeRenderer";
 import { CameraControls } from "./CameraControls";
-import { ViewportContainer } from "./styled";
+import { GradientProgressIndicator } from "./GradientProgressIndicator";
+import { CanvasContainer } from "./styled";
 
 export function Viewport() {
   const activeVolumeId = useVolumeStore((state) => state.activeVolumeId);
 
   return (
-    <ViewportContainer>
+    <CanvasContainer>
       <Stats />
       <Canvas dpr={[1, 2]} gl={{ antialias: true }} frameloop="demand">
         <color attach="background" args={[theme.colors.canvasBackground]} />
@@ -19,6 +20,7 @@ export function Viewport() {
 
         {activeVolumeId && <VolumeRenderer volumeId={activeVolumeId} />}
       </Canvas>
-    </ViewportContainer>
+      <GradientProgressIndicator />
+    </CanvasContainer>
   );
 }

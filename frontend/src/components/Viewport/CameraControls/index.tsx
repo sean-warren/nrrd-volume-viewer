@@ -4,7 +4,7 @@ import { useCallback, useEffect } from "react";
 
 const MIN_ZOOM = 300;
 export const DEFAULT_ZOOM = 600;
-const MAX_ZOOM = 3000;
+const MAX_ZOOM = 6000;
 const NEAR_CLIPPING_DISTANCE = -100;
 const FAR_CLIPPING_DISTANCE = 100;
 const INITIAL_CAMERA_POSITION = [0, 0, 2] as const;

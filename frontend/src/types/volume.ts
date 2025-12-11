@@ -36,6 +36,12 @@ export interface VolumeAppearance {
   colormap: ColormapName;
 }
 
+export interface GradientComputeStatus {
+  computing: boolean;
+  progress: number; // 0 to 1
+  stage: string;
+}
+
 export interface VolumeState {
   id: VolumeId;
   name: string;
@@ -47,4 +53,8 @@ export interface VolumeState {
   occupancyGrid?: OccupancyGridState;
   /** Precomputed gradient magnitude for adaptive step sizing */
   gradientTexture?: Data3DTexture;
+  /** Precomputed intensity histogram (256 bins, normalized to [0,1]) */
+  histogram?: Float32Array;
+  /** Status of gradient computation */
+  gradientStatus?: GradientComputeStatus;
 }

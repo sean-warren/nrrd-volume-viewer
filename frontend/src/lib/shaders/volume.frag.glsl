@@ -99,6 +99,17 @@ const float ADAPTIVE_MIN_STEP = 0.25;  // For high-gradient regions
 const float ADAPTIVE_MAX_STEP = 2.0;  // For low-gradient regions
 
 // ============================================================================
+// CROP BOX UNIFORMS
+// ============================================================================
+
+// Whether to clip volume to crop box
+uniform bool uCropBoxEnabled;
+
+// Crop box bounds in texture space [0, 1]
+uniform vec3 uCropBoxMin;
+uniform vec3 uCropBoxMax;
+
+// ============================================================================
 // VARYINGS (from vertex shader)
 // ============================================================================
 
@@ -260,7 +271,7 @@ float computeCellExitT(vec3 pos, vec3 rayDir, vec3 cellSize) {
   float tCell = min(min(tExit.x, tExit.y), tExit.z);
 
   // Add small epsilon to ensure we cross the boundary
-  return max(tCell, 0.0) + 0.0001;
+  return max(tCell, 0.0) + 0.000001;
 }
 
 // ============================================================================
@@ -271,6 +282,13 @@ void main() {
   // Define the volume bounding box as a unit cube centered at origin
   vec3 boxMin = vec3(-0.5);
   vec3 boxMax = vec3(0.5);
+
+  // If crop box is enabled, use crop box bounds instead
+  // Convert from texture space [0,1] to local space [-0.5, 0.5]
+  if (uCropBoxEnabled) {
+    boxMin = uCropBoxMin - 0.5;
+    boxMax = uCropBoxMax - 0.5;
+  }
 
   // Orthographic projection: parallel rays starting at fragment position
   vec3 rayOrigin = vLocalPosition;
@@ -301,7 +319,9 @@ void main() {
 
   // Actual step size scaled by multiplier for quality/performance tradeoff
   // Lower multiplier = more samples (higher quality), higher = fewer samples (faster)
-  float dt = dtBase * uStepSizeMultiplier;
+  // When adaptive stepping is ON, step size varies per-sample so use dtBase for jitter
+  // When adaptive stepping is OFF, use the actual constant step size
+  float dt = uUseAdaptiveStepping ? dtBase : dtBase * uStepSizeMultiplier;
 
   // ----------------------------------------
   // Apply jitter to reduce banding artifacts
@@ -311,8 +331,7 @@ void main() {
   // converting structured aliasing into less noticeable noise.
   // For adaptive stepping, use dtBase; otherwise use the actual step size dt.
   float jitter = getJitter(gl_FragCoord.xy, uJitterMethod);
-  float jitterStep = uUseAdaptiveStepping ? dtBase : dt;
-  float tJittered = tStart + jitter * jitterStep;
+  float tJittered = tStart + jitter * dt;
 
   // ----------------------------------------
   // Ray marching loop with front-to-back compositing
@@ -327,7 +346,7 @@ void main() {
   // Precompute macrocell size in local/texture space for occupancy grid
   vec3 cellSize = uMacroSize / uVolumeSize;
 
-  int maxSteps = int(floor(2048.0 / uStepSizeMultiplier));
+  int maxSteps = int(floor(2048.0 / uStepSizeMultiplier)); // max texture size is 2048
   // Main ray marching loop
   for (int i = 0; i < maxSteps; i++) {
     // Exit conditions:
@@ -356,7 +375,7 @@ void main() {
       // Check if this cell can contribute to the image:
       // If the entire cell's density range falls outside [rangeMin, rangeMax],
       // the transfer function will map everything to zero opacity -> skip
-      bool shouldSkip = minMax.y < uRangeMin || minMax.x > uRangeMax;
+      bool shouldSkip = minMax.y <= uRangeMin || minMax.x >= uRangeMax;
 
       // Debug visualization
       if (uOccupancyDebugMode > 0) {
@@ -378,11 +397,14 @@ void main() {
       }
 
       if (shouldSkip) {
-        // Skip to just past the cell boundary.
-        // Don't snap to lattice here - the regular stepping will resume from this point.
-        // The jitter offset is already baked into tBase, so the phase relationship
-        // between neighboring pixels is preserved even without explicit snapping.
-        t += computeCellExitT(pos, rayDir, cellSize);
+        // Skip to just past the cell boundary
+        float tAfterSkip = t + computeCellExitT(pos, rayDir, cellSize);
+
+        // Add small jitter offset to break up banding at cell boundaries.
+        // Using a fraction of the step ensures we stay close to the boundary
+        // (to capture surface detail) while still varying sample depths
+        // between neighboring pixels for anti-banding.
+        t = tAfterSkip + jitter * dt;
         continue;
       }
     }

@@ -11,7 +11,7 @@ import {
   ShaderMaterial,
   Vector3,
 } from "three";
-import type { JitterMethod, VolumeState } from "types";
+import type { CropBox, JitterMethod, VolumeState } from "types";
 
 const VOLUME_FILTER_MAP = {
   linear: LinearFilter,
@@ -56,6 +56,7 @@ export function VolumeMaterial({ volume }: Props) {
   const adaptiveStepping = useVolumeStore(
     (s) => s.renderingSettings.adaptiveStepping
   );
+  const cropBox = useVolumeStore((s) => s.renderingSettings.cropBox);
 
   const {
     appearance: { colormap, opacity, rangeMin, rangeMax },
@@ -94,6 +95,10 @@ export function VolumeMaterial({ volume }: Props) {
       // Gradient magnitude uniforms for adaptive step sizing
       uGradientMagnitude: { value: null },
       uUseAdaptiveStepping: { value: false },
+      // Crop box uniforms
+      uCropBoxEnabled: { value: false },
+      uCropBoxMin: { value: new Vector3(0, 0, 0) },
+      uCropBoxMax: { value: new Vector3(1, 1, 1) },
     }),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- uniforms object created once, values updated via effects
     []
@@ -191,6 +196,27 @@ export function VolumeMaterial({ volume }: Props) {
 
     invalidate();
   }, [volume.gradientTexture, adaptiveStepping, invalidate]);
+
+  // Update crop box uniforms
+  useEffect(() => {
+    const mat = materialRef.current;
+    if (!mat) return;
+
+    mat.uniforms.uCropBoxEnabled.value = cropBox.enabled;
+
+    // Convert center + extents to min/max
+    const minX = cropBox.center[0] - cropBox.extents[0] / 2;
+    const minY = cropBox.center[1] - cropBox.extents[1] / 2;
+    const minZ = cropBox.center[2] - cropBox.extents[2] / 2;
+    const maxX = cropBox.center[0] + cropBox.extents[0] / 2;
+    const maxY = cropBox.center[1] + cropBox.extents[1] / 2;
+    const maxZ = cropBox.center[2] + cropBox.extents[2] / 2;
+
+    mat.uniforms.uCropBoxMin.value.set(minX, minY, minZ);
+    mat.uniforms.uCropBoxMax.value.set(maxX, maxY, maxZ);
+
+    invalidate();
+  }, [cropBox, invalidate]);
 
   return (
     <shaderMaterial

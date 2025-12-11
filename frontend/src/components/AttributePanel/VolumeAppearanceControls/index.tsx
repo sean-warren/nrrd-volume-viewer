@@ -1,4 +1,4 @@
-import { RangeSlider } from "components/RangeSlider";
+import { HistogramRangeSlider } from "components/HistogramRangeSlider";
 import { Slider } from "components/Slider";
 import { useVolumeStore } from "store/volumeStore";
 import type { ColormapName } from "types";
@@ -65,13 +65,15 @@ export function VolumeAppearanceControls() {
         }
       />
 
-      <RangeSlider
+      <HistogramRangeSlider
         label="Window"
         minValue={rangeMin}
         maxValue={rangeMax}
         min={0}
         max={1}
         minGap={0.01}
+        histogram={volume.histogram}
+        colormap={colormap}
         onChange={(rangeMin, rangeMax) =>
           updateVolumeAppearance(activeVolumeId, {
             rangeMin: rangeMin,
