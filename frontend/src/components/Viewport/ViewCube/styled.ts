@@ -8,6 +8,7 @@ export const Container = styled.div`
   height: 100px;
   transition: right 0.2s ease-out;
   z-index: 1;
+  user-select: none;
 `;
 
 export const CanvasWrapper = styled.div`

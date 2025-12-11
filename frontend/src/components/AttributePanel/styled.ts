@@ -45,6 +45,7 @@ export const CollapseButton = styled.button<{ $collapsed: boolean }>`
   font-size: 12px;
   transition: right 0.2s ease-out, transform 0.2s ease-out;
   z-index: 101;
+  user-select: none;
 
   &:hover {
     background: ${theme.colors.background};
