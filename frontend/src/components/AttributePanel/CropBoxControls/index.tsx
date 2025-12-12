@@ -1,7 +1,14 @@
+import { Eye, EyeOff } from "lucide-react";
 import { useCallback } from "react";
 import { Checkbox } from "shared/components";
 import { RangeSlider } from "shared/components/RangeSlider";
-import { selectCropBox, updateCropBox, useAppDispatch, useAppSelector } from "shared/store";
+import {
+  selectCropBox,
+  updateCropBox,
+  useAppDispatch,
+  useAppSelector,
+} from "shared/store";
+import { CheckboxRow, VisibilityButton } from "./styled";
 
 type Axis = 0 | 1 | 2;
 
@@ -42,11 +49,22 @@ export function CropBoxControls() {
 
   return (
     <div>
-      <Checkbox
-        label="Enable crop box"
-        checked={cropBox.enabled}
-        onChange={(checked) => dispatch(updateCropBox({ enabled: checked }))}
-      />
+      <CheckboxRow>
+        <Checkbox
+          label="Apply crop"
+          checked={cropBox.enabled}
+          onChange={(checked) => dispatch(updateCropBox({ enabled: checked }))}
+        />
+        <VisibilityButton
+          onClick={() =>
+            dispatch(updateCropBox({ showBounds: !cropBox.showBounds }))
+          }
+          $visible={cropBox.showBounds}
+          title={cropBox.showBounds ? "Hide bounds" : "Show bounds"}
+        >
+          {cropBox.showBounds ? <Eye size={16} /> : <EyeOff size={16} />}
+        </VisibilityButton>
+      </CheckboxRow>
 
       <RangeSlider
         label={AXIS_LABELS[0]}

@@ -5,6 +5,7 @@ import {
   disposeOccupancyGrid,
 } from "shared/lib/occupancyGrid";
 import {
+  selectCropBox,
   selectMacroCellSize,
   selectVolumeById,
   setOccupancyGrid,
@@ -13,6 +14,7 @@ import {
 } from "shared/store";
 import type { OccupancyGridState, VolumeId } from "shared/types";
 import { BoxGeometry } from "three";
+import { CropBoxHelper } from "../CropBoxHelper";
 import { getVolumeScale } from "./lib";
 import { VolumeMaterial } from "./VolumeMaterial";
 
@@ -26,6 +28,7 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
   const volume = useAppSelector((state) => selectVolumeById(state, volumeId));
   const texture = useVolumeTexture(volumeId);
   const macroCellSize = useAppSelector(selectMacroCellSize);
+  const cropBox = useAppSelector(selectCropBox);
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
 
@@ -64,8 +67,11 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
   if (!volume) return null;
 
   return (
-    <mesh geometry={UNIT_CUBE_GEOMETRY} scale={volumeScale}>
-      <VolumeMaterial volumeId={volumeId} />
-    </mesh>
+    <>
+      <mesh geometry={UNIT_CUBE_GEOMETRY} scale={volumeScale}>
+        <VolumeMaterial volumeId={volumeId} />
+      </mesh>
+      {cropBox.showBounds && <CropBoxHelper volumeScale={volumeScale} />}
+    </>
   );
 }

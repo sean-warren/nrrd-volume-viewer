@@ -10,6 +10,7 @@ import type {
 
 export const defaultCropBox: CropBox = {
   enabled: false,
+  showBounds: false,
   center: [0.5, 0.5, 0.5],
   orientation: [1, 0, 0, 0], // Identity quaternion (w, x, y, z)
   extents: [1, 1, 1],
@@ -83,34 +84,29 @@ export const {
   updateCropBox,
 } = renderingSlice.actions;
 
-export const selectRenderingSettings = (state: {
-  rendering: RenderingSettings;
-}) => state.rendering;
+export const selectRenderingSettings = (state: { rendering: RenderingSettings }) =>
+  state.rendering;
 
 export const selectJitterMethod = (state: { rendering: RenderingSettings }) =>
   state.rendering.jitterMethod;
 
-export const selectStepSizeMultiplier = (state: {
-  rendering: RenderingSettings;
-}) => state.rendering.stepSizeMultiplier;
+export const selectStepSizeMultiplier = (state: { rendering: RenderingSettings }) =>
+  state.rendering.stepSizeMultiplier;
 
 export const selectVolumeFilter = (state: { rendering: RenderingSettings }) =>
   state.rendering.volumeFilter;
 
-export const selectOccupancySkipping = (state: {
-  rendering: RenderingSettings;
-}) => state.rendering.occupancySkipping;
+export const selectOccupancySkipping = (state: { rendering: RenderingSettings }) =>
+  state.rendering.occupancySkipping;
 
-export const selectOccupancyDebugMode = (state: {
-  rendering: RenderingSettings;
-}) => state.rendering.occupancyDebugMode;
+export const selectOccupancyDebugMode = (state: { rendering: RenderingSettings }) =>
+  state.rendering.occupancyDebugMode;
 
 export const selectMacroCellSize = (state: { rendering: RenderingSettings }) =>
   state.rendering.macroCellSize;
 
-export const selectAdaptiveStepping = (state: {
-  rendering: RenderingSettings;
-}) => state.rendering.adaptiveStepping;
+export const selectAdaptiveStepping = (state: { rendering: RenderingSettings }) =>
+  state.rendering.adaptiveStepping;
 
 export const selectCropBox = (state: { rendering: RenderingSettings }) =>
   state.rendering.cropBox;

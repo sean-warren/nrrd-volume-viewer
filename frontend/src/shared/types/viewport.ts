@@ -18,6 +18,7 @@ export interface ViewportCamera {
 
 export interface CropBox {
   enabled: boolean;
+  showBounds: boolean;
   // Position/orientation for future use (UI won't control these yet)
   center: [number, number, number]; // Center in normalized coords [0,1]
   orientation: [number, number, number, number]; // Quaternion (w,x,y,z), identity for now

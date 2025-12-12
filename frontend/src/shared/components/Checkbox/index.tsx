@@ -1,4 +1,4 @@
-import { CheckboxInput, Container, Label } from "./styled";
+import { Container, HiddenInput, Label, Toggle, ToggleKnob } from "./styled";
 
 interface CheckboxProps {
   label: string;
@@ -9,11 +9,14 @@ interface CheckboxProps {
 export function Checkbox({ label, checked, onChange }: CheckboxProps) {
   return (
     <Container>
-      <CheckboxInput
+      <HiddenInput
         type="checkbox"
         checked={checked}
         onChange={(e) => onChange(e.target.checked)}
       />
+      <Toggle $checked={checked}>
+        <ToggleKnob $checked={checked} />
+      </Toggle>
       <Label>{label}</Label>
     </Container>
   );
