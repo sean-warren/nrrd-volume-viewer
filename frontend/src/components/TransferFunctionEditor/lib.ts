@@ -2,7 +2,7 @@ import { getColormapColor, type ColormapName } from "./colormaps";
 
 export interface HistogramRenderOptions {
   /** Histogram data (256 bins, normalized to [0,1]) */
-  histogram: Float32Array;
+  histogram: number[];
   /** Whether to use logarithmic scale */
   logScale: boolean;
   /** Range of values that are "active" (shown in color) */

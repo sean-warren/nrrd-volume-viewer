@@ -1,6 +1,6 @@
 import { Stats } from "@react-three/drei";
 import { Canvas } from "@react-three/fiber";
-import { useVolumeStore } from "shared/store/volumeStore";
+import { selectActiveVolumeId, useAppSelector } from "shared/store";
 import { theme } from "shared/styles/theme";
 import { VolumeRenderer } from "../ObjectViewer/renderers/VolumeRenderer";
 import { CameraControls } from "./CameraControls";
@@ -10,7 +10,7 @@ import { CanvasContainer } from "./styled";
 const IS_DEBUG = import.meta.env.VITE_DEBUG === "true";
 
 export function Viewport() {
-  const activeVolumeId = useVolumeStore((state) => state.activeVolumeId);
+  const activeVolumeId = useAppSelector(selectActiveVolumeId);
 
   return (
     <CanvasContainer>

@@ -46,19 +46,31 @@ export interface GradientComputeStatus {
   stage: string;
 }
 
+/**
+ * Serializable volume state stored in Redux.
+ * Three.js textures are stored separately in the texture cache.
+ */
 export interface VolumeState {
   id: VolumeId;
   name: string;
-  texture: Data3DTexture | null;
   shape: [number, number, number];
   voxelSize: number;
   attributes: VolumeAttributes;
+  /** Precomputed intensity histogram (256 bins, normalized to [0,1]) */
+  histogram?: number[];
+  /** Status of gradient computation */
+  gradientStatus?: GradientComputeStatus;
+}
+
+/**
+ * Combined volume state with textures (for rendering).
+ * Use this when you need both Redux state and cached textures.
+ */
+export interface VolumeStateWithTextures extends VolumeState {
+  /** Main volume data texture */
+  texture: Data3DTexture | null;
   /** Precomputed min/max grid for empty-space skipping */
   occupancyGrid?: OccupancyGridState;
   /** Precomputed gradient magnitude for adaptive step sizing */
   gradientTexture?: Data3DTexture;
-  /** Precomputed intensity histogram (256 bins, normalized to [0,1]) */
-  histogram?: Float32Array;
-  /** Status of gradient computation */
-  gradientStatus?: GradientComputeStatus;
 }

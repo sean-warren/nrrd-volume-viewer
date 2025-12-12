@@ -32,7 +32,7 @@ export interface TransferFunctionEditorProps {
   /** Current transfer function state */
   value: TransferFunctionValue;
   /** Optional histogram data (256 bins, normalized to [0,1]) */
-  histogram?: Float32Array;
+  histogram?: number[];
   /** Called when any value changes - supports functional updates for stable callbacks */
   onChange: (updater: TransferFunctionUpdater) => void;
 }

@@ -1,6 +1,3 @@
-import { CollapsibleSection } from "./CollapsibleSection";
-import { CropBoxControls } from "./CropBoxControls";
-import { RenderingControls } from "./RenderingControls";
 import { CollapseButton, Panel, PanelContainer } from "./styled";
 import { VolumeAttributePanel } from "./VolumeAttributePanel";
 
@@ -9,19 +6,16 @@ interface AttributePanelProps {
   onToggle: (collapsed: boolean) => void;
 }
 
+/**
+ * Top-level attribute panel container.
+ * Responsible for selecting which attribute panel to show based on active object type.
+ * Currently only supports volumes, but can be extended for other object types.
+ */
 export function AttributePanel({ collapsed, onToggle }: AttributePanelProps) {
   return (
     <PanelContainer $collapsed={collapsed}>
       <Panel $collapsed={collapsed}>
-        <CollapsibleSection title="Transfer Function">
-          <VolumeAttributePanel />
-        </CollapsibleSection>
-        <CollapsibleSection title="Crop">
-          <CropBoxControls />
-        </CollapsibleSection>
-        <CollapsibleSection title="Advanced Rendering Settings" defaultCollapsed>
-          <RenderingControls />
-        </CollapsibleSection>
+        <VolumeAttributePanel />
       </Panel>
       <CollapseButton
         $collapsed={collapsed}

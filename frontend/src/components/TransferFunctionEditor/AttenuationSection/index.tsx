@@ -13,7 +13,7 @@ interface AttenuationSectionProps {
   colormapMin: number;
   colormapMax: number;
   opacity: number;
-  histogram?: Float32Array;
+  histogram?: number[];
   onChange: (updater: TransferFunctionUpdater) => void;
 }
 

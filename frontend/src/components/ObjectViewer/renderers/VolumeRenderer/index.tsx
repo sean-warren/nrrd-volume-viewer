@@ -4,7 +4,13 @@ import {
   buildOccupancyGrid,
   disposeOccupancyGrid,
 } from "shared/lib/occupancyGrid";
-import { useVolumeStore } from "shared/store/volumeStore";
+import {
+  selectMacroCellSize,
+  selectVolumeById,
+  setOccupancyGrid,
+  useAppSelector,
+  useVolumeTexture,
+} from "shared/store";
 import type { OccupancyGridState, VolumeId } from "shared/types";
 import { BoxGeometry } from "three";
 import { getVolumeScale } from "./lib";
@@ -17,11 +23,9 @@ interface VolumeRendererProps {
 }
 
 export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
-  const volume = useVolumeStore((state) => state.volumes[volumeId]);
-  const updateVolume = useVolumeStore((state) => state.updateVolume);
-  const macroCellSize = useVolumeStore(
-    (state) => state.renderingSettings.macroCellSize
-  );
+  const volume = useAppSelector((state) => selectVolumeById(state, volumeId));
+  const texture = useVolumeTexture(volumeId);
+  const macroCellSize = useAppSelector(selectMacroCellSize);
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
 
@@ -32,7 +36,7 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
 
   // Build occupancy grid when volume texture is available or macro cell size changes
   useEffect(() => {
-    if (!volume.texture) return;
+    if (!texture) return;
 
     // Dispose previous grid if it exists
     if (occupancyGridRef.current) {
@@ -40,16 +44,11 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
     }
 
     // Build new occupancy grid with current macro cell size
-    const grid = buildOccupancyGrid(
-      volume.texture,
-      volume.shape,
-      gl,
-      macroCellSize
-    );
+    const grid = buildOccupancyGrid(texture, volume.shape, gl, macroCellSize);
     occupancyGridRef.current = grid;
 
-    // Update volume state with the new grid
-    updateVolume(volumeId, { occupancyGrid: grid });
+    // Store in texture cache
+    setOccupancyGrid(volumeId, grid);
 
     invalidate();
 
@@ -60,19 +59,13 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
         occupancyGridRef.current = null;
       }
     };
-  }, [
-    volume.texture,
-    volume.shape,
-    volumeId,
-    gl,
-    macroCellSize,
-    updateVolume,
-    invalidate,
-  ]);
+  }, [texture, volume.shape, volumeId, gl, macroCellSize, invalidate]);
+
+  if (!volume) return null;
 
   return (
     <mesh geometry={UNIT_CUBE_GEOMETRY} scale={volumeScale}>
-      <VolumeMaterial volume={volume} />
+      <VolumeMaterial volumeId={volumeId} />
     </mesh>
   );
 }

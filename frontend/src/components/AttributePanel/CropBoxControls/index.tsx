@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { Checkbox } from "shared/components";
 import { RangeSlider } from "shared/components/RangeSlider";
-import { useVolumeStore } from "shared/store/volumeStore";
+import { selectCropBox, updateCropBox, useAppDispatch, useAppSelector } from "shared/store";
 
 type Axis = 0 | 1 | 2;
 
@@ -12,8 +12,8 @@ const AXIS_LABELS: Record<Axis, string> = {
 };
 
 export function CropBoxControls() {
-  const cropBox = useVolumeStore((s) => s.renderingSettings.cropBox);
-  const updateCropBox = useVolumeStore((s) => s.updateCropBox);
+  const dispatch = useAppDispatch();
+  const cropBox = useAppSelector(selectCropBox);
 
   // Convert center + extents to min/max for a given axis
   const getRange = (axis: Axis): [number, number] => {
@@ -31,9 +31,9 @@ export function CropBoxControls() {
       const extents = [...cropBox.extents] as [number, number, number];
       center[axis] = (newMin + newMax) / 2;
       extents[axis] = newMax - newMin;
-      updateCropBox({ center, extents });
+      dispatch(updateCropBox({ center, extents }));
     },
-    [cropBox.center, cropBox.extents, updateCropBox]
+    [cropBox.center, cropBox.extents, dispatch]
   );
 
   const [minX, maxX] = getRange(0);
@@ -45,7 +45,7 @@ export function CropBoxControls() {
       <Checkbox
         label="Enable crop box"
         checked={cropBox.enabled}
-        onChange={(checked) => updateCropBox({ enabled: checked })}
+        onChange={(checked) => dispatch(updateCropBox({ enabled: checked }))}
       />
 
       <RangeSlider

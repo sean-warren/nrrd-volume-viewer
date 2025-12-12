@@ -4,21 +4,26 @@ import {
 } from "components/TransferFunctionEditor";
 import type { TransferFunctionUpdater } from "components/TransferFunctionEditor/types";
 import { useCallback, useRef } from "react";
-import { defaultAttributes, useVolumeStore } from "shared/store/volumeStore";
+import {
+  defaultAttributes,
+  selectActiveVolume,
+  selectActiveVolumeId,
+  updateVolumeAttributes,
+  useAppDispatch,
+  useAppSelector,
+} from "shared/store";
+import { CollapsibleSection } from "../CollapsibleSection";
+import { CropBoxControls } from "../CropBoxControls";
+import { RenderingControls } from "../RenderingControls";
 
 /**
  * Volume attribute panel.
- * Thin wrapper that connects TransferFunctionEditor to the volume store.
- * Renders immediately with defaults, updates when volume loads.
+ * Contains all volume-specific controls: transfer function, crop, and rendering settings.
  */
 export function VolumeAttributePanel() {
-  const activeVolumeId = useVolumeStore((state) => state.activeVolumeId);
-  const volume = useVolumeStore((state) =>
-    state.activeVolumeId ? state.volumes[state.activeVolumeId] : null
-  );
-  const updateVolumeAttributes = useVolumeStore(
-    (state) => state.updateVolumeAttributes
-  );
+  const dispatch = useAppDispatch();
+  const activeVolumeId = useAppSelector(selectActiveVolumeId);
+  const volume = useAppSelector(selectActiveVolume);
 
   // Use ref to avoid recreating handleChange when values change
   const valueRef = useRef<TransferFunctionValue | null>(null);
@@ -45,23 +50,35 @@ export function VolumeAttributePanel() {
       const newValue =
         typeof updater === "function" ? updater(valueRef.current) : updater;
 
-      updateVolumeAttributes(activeVolumeId, {
-        colormap: newValue.colormap,
-        opacity: newValue.opacity,
-        rangeMin: newValue.rangeMin,
-        rangeMax: newValue.rangeMax,
-        colormapMin: newValue.colormapMin,
-        colormapMax: newValue.colormapMax,
-      });
+      dispatch(
+        updateVolumeAttributes(activeVolumeId, {
+          colormap: newValue.colormap,
+          opacity: newValue.opacity,
+          rangeMin: newValue.rangeMin,
+          rangeMax: newValue.rangeMax,
+          colormapMin: newValue.colormapMin,
+          colormapMax: newValue.colormapMax,
+        })
+      );
     },
-    [activeVolumeId, updateVolumeAttributes]
+    [activeVolumeId, dispatch]
   );
 
   return (
-    <TransferFunctionEditor
-      value={transferFunctionValue}
-      histogram={volume?.histogram}
-      onChange={handleChange}
-    />
+    <>
+      <CollapsibleSection title="Transfer Function">
+        <TransferFunctionEditor
+          value={transferFunctionValue}
+          histogram={volume?.histogram}
+          onChange={handleChange}
+        />
+      </CollapsibleSection>
+      <CollapsibleSection title="Crop">
+        <CropBoxControls />
+      </CollapsibleSection>
+      <CollapsibleSection title="Advanced Rendering Settings" defaultCollapsed>
+        <RenderingControls />
+      </CollapsibleSection>
+    </>
   );
 }

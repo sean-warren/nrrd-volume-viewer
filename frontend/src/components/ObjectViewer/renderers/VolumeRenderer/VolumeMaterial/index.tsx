@@ -6,8 +6,21 @@ import {
   volumeFragmentShader,
   volumeVertexShader,
 } from "shared/lib/volumeShader";
-import { useVolumeStore } from "shared/store/volumeStore";
-import type { JitterMethod, VolumeState } from "shared/types";
+import {
+  selectAdaptiveStepping,
+  selectCropBox,
+  selectJitterMethod,
+  selectOccupancyDebugMode,
+  selectOccupancySkipping,
+  selectStepSizeMultiplier,
+  selectVolumeById,
+  selectVolumeFilter,
+  useAppSelector,
+  useGradientTexture,
+  useOccupancyGrid,
+  useVolumeTexture,
+} from "shared/store";
+import type { JitterMethod, VolumeId } from "shared/types";
 import {
   DoubleSide,
   LinearFilter,
@@ -29,7 +42,7 @@ const JITTER_METHOD_MAP: Record<JitterMethod, number> = {
 };
 
 interface Props {
-  volume: VolumeState;
+  volumeId: VolumeId;
 }
 
 /**
@@ -42,35 +55,42 @@ interface Props {
  * To add a uniform: add it to the shader, add initial value in useMemo,
  * add a useEffect to update it, and call invalidate() after (on-demand rendering).
  */
-export function VolumeMaterial({ volume }: Props) {
+export function VolumeMaterial({ volumeId }: Props) {
   const materialRef = useRef<ShaderMaterial>(null);
   const invalidate = useThree((s) => s.invalidate);
-  const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
-  const stepSizeMultiplier = useVolumeStore(
-    (s) => s.renderingSettings.stepSizeMultiplier
-  );
-  const volumeFilter = useVolumeStore((s) => s.renderingSettings.volumeFilter);
-  const occupancySkipping = useVolumeStore(
-    (s) => s.renderingSettings.occupancySkipping
-  );
-  const occupancyDebugMode = useVolumeStore(
-    (s) => s.renderingSettings.occupancyDebugMode
-  );
-  const adaptiveStepping = useVolumeStore(
-    (s) => s.renderingSettings.adaptiveStepping
-  );
-  const cropBox = useVolumeStore((s) => s.renderingSettings.cropBox);
+
+  // Redux selectors for rendering settings
+  const jitterMethod = useAppSelector(selectJitterMethod);
+  const stepSizeMultiplier = useAppSelector(selectStepSizeMultiplier);
+  const volumeFilter = useAppSelector(selectVolumeFilter);
+  const occupancySkipping = useAppSelector(selectOccupancySkipping);
+  const occupancyDebugMode = useAppSelector(selectOccupancyDebugMode);
+  const adaptiveStepping = useAppSelector(selectAdaptiveStepping);
+  const cropBox = useAppSelector(selectCropBox);
+
+  // Volume state from Redux
+  const volume = useAppSelector((state) => selectVolumeById(state, volumeId));
+
+  // Textures from cache
+  const texture = useVolumeTexture(volumeId);
+  const occupancyGrid = useOccupancyGrid(volumeId);
+  const gradientTexture = useGradientTexture(volumeId);
 
   const {
-    attributes: {
-      colormap,
-      opacity,
-      rangeMin,
-      rangeMax,
-      colormapMin,
-      colormapMax,
-    },
-  } = volume;
+    colormap,
+    opacity,
+    rangeMin,
+    rangeMax,
+    colormapMin,
+    colormapMax,
+  } = volume?.attributes ?? {
+    colormap: "turbo" as const,
+    opacity: 0.8,
+    rangeMin: 0,
+    rangeMax: 1,
+    colormapMin: 0,
+    colormapMax: 1,
+  };
 
   const transferFunctionParams = useMemo(
     () => ({
@@ -129,24 +149,24 @@ export function VolumeMaterial({ volume }: Props) {
 
   useEffect(() => {
     const mat = materialRef.current;
-    if (!mat || !volume.texture) return;
+    if (!mat || !texture || !volume) return;
 
-    mat.uniforms.uVolume.value = volume.texture;
+    mat.uniforms.uVolume.value = texture;
     mat.uniforms.uVolumeSize.value.set(...volume.shape);
 
     invalidate();
-  }, [volume.texture, volume.shape, invalidate]);
+  }, [texture, volume, invalidate]);
 
   useEffect(() => {
-    if (!volume.texture) return;
+    if (!texture) return;
 
     const filter = VOLUME_FILTER_MAP[volumeFilter];
-    volume.texture.minFilter = filter;
-    volume.texture.magFilter = filter;
-    volume.texture.needsUpdate = true;
+    texture.minFilter = filter;
+    texture.magFilter = filter;
+    texture.needsUpdate = true;
 
     invalidate();
-  }, [volume.texture, volumeFilter, invalidate]);
+  }, [texture, volumeFilter, invalidate]);
 
   useEffect(() => {
     const mat = materialRef.current;
@@ -171,18 +191,17 @@ export function VolumeMaterial({ volume }: Props) {
     const mat = materialRef.current;
     if (!mat) return;
 
-    const grid = volume.occupancyGrid;
-    if (grid && occupancySkipping) {
-      mat.uniforms.uOccupancyGrid.value = grid.texture.texture;
-      mat.uniforms.uOccupancyGridDims.value.set(...grid.gridDims);
-      mat.uniforms.uMacroSize.value = grid.macroSize;
+    if (occupancyGrid && occupancySkipping) {
+      mat.uniforms.uOccupancyGrid.value = occupancyGrid.texture.texture;
+      mat.uniforms.uOccupancyGridDims.value.set(...occupancyGrid.gridDims);
+      mat.uniforms.uMacroSize.value = occupancyGrid.macroSize;
       mat.uniforms.uUseOccupancyGrid.value = true;
     } else {
       mat.uniforms.uUseOccupancyGrid.value = false;
     }
 
     invalidate();
-  }, [volume.occupancyGrid, occupancySkipping, invalidate]);
+  }, [occupancyGrid, occupancySkipping, invalidate]);
 
   // Update occupancy debug mode
   useEffect(() => {
@@ -199,15 +218,15 @@ export function VolumeMaterial({ volume }: Props) {
     const mat = materialRef.current;
     if (!mat) return;
 
-    if (volume.gradientTexture && adaptiveStepping) {
-      mat.uniforms.uGradientMagnitude.value = volume.gradientTexture;
+    if (gradientTexture && adaptiveStepping) {
+      mat.uniforms.uGradientMagnitude.value = gradientTexture;
       mat.uniforms.uUseAdaptiveStepping.value = true;
     } else {
       mat.uniforms.uUseAdaptiveStepping.value = false;
     }
 
     invalidate();
-  }, [volume.gradientTexture, adaptiveStepping, invalidate]);
+  }, [gradientTexture, adaptiveStepping, invalidate]);
 
   // Update crop box uniforms
   useEffect(() => {

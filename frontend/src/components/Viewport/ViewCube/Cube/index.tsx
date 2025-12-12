@@ -1,8 +1,14 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useCallback, useEffect, useMemo, useRef } from "react";
-import { useVolumeStore } from "shared/store/volumeStore";
+import {
+  selectCameraQuaternion,
+  setTargetCameraQuaternion,
+  useAppDispatch,
+  useAppSelector,
+  type QuaternionTuple,
+} from "shared/store";
 import { Mesh, MeshStandardMaterial, Quaternion } from "three";
-import type { FaceIndex, QuaternionTuple } from "../lib";
+import type { FaceIndex } from "../lib";
 import {
   AXIS_COLORS,
   FACE_LABELS,
@@ -16,10 +22,8 @@ import {
  */
 export function Cube() {
   const meshRef = useRef<Mesh>(null);
-  const cameraQuaternion = useVolumeStore((s) => s.cameraQuaternion);
-  const setTargetCameraQuaternion = useVolumeStore(
-    (s) => s.setTargetCameraQuaternion
-  );
+  const dispatch = useAppDispatch();
+  const cameraQuaternion = useAppSelector(selectCameraQuaternion);
   const invalidate = useThree((s) => s.invalidate);
 
   // Create face materials once (order matches BoxGeometry: +X, -X, +Y, -Y, +Z, -Z)
@@ -70,9 +74,9 @@ export function Cube() {
         targetQ.z,
         targetQ.w,
       ];
-      setTargetCameraQuaternion(tuple);
+      dispatch(setTargetCameraQuaternion(tuple));
     },
-    [setTargetCameraQuaternion]
+    [dispatch]
   );
 
   return (

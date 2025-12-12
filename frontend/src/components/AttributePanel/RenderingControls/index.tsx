@@ -1,5 +1,22 @@
 import { Checkbox, Select } from "shared/components";
-import { useVolumeStore } from "shared/store/volumeStore";
+import {
+  selectAdaptiveStepping,
+  selectJitterMethod,
+  selectMacroCellSize,
+  selectOccupancyDebugMode,
+  selectOccupancySkipping,
+  selectStepSizeMultiplier,
+  selectVolumeFilter,
+  setAdaptiveStepping,
+  setJitterMethod,
+  setMacroCellSize,
+  setOccupancyDebugMode,
+  setOccupancySkipping,
+  setStepSizeMultiplier,
+  setVolumeFilter,
+  useAppDispatch,
+  useAppSelector,
+} from "shared/store";
 import type {
   JitterMethod,
   MacroCellSize,
@@ -35,37 +52,21 @@ const MACRO_CELL_SIZE_OPTIONS: { value: MacroCellSize; label: string }[] = [
 ];
 
 export function RenderingControls() {
-  const jitterMethod = useVolumeStore((s) => s.renderingSettings.jitterMethod);
-  const setJitterMethod = useVolumeStore((s) => s.setJitterMethod);
-  const stepSizeMultiplier = useVolumeStore(
-    (s) => s.renderingSettings.stepSizeMultiplier
-  );
-  const setStepSizeMultiplier = useVolumeStore((s) => s.setStepSizeMultiplier);
-  const adaptiveStepping = useVolumeStore(
-    (s) => s.renderingSettings.adaptiveStepping
-  );
-  const setAdaptiveStepping = useVolumeStore((s) => s.setAdaptiveStepping);
-  const volumeFilter = useVolumeStore((s) => s.renderingSettings.volumeFilter);
-  const setVolumeFilter = useVolumeStore((s) => s.setVolumeFilter);
-  const occupancySkipping = useVolumeStore(
-    (s) => s.renderingSettings.occupancySkipping
-  );
-  const setOccupancySkipping = useVolumeStore((s) => s.setOccupancySkipping);
-  const occupancyDebugMode = useVolumeStore(
-    (s) => s.renderingSettings.occupancyDebugMode
-  );
-  const setOccupancyDebugMode = useVolumeStore((s) => s.setOccupancyDebugMode);
-  const macroCellSize = useVolumeStore(
-    (s) => s.renderingSettings.macroCellSize
-  );
-  const setMacroCellSize = useVolumeStore((s) => s.setMacroCellSize);
+  const dispatch = useAppDispatch();
+  const jitterMethod = useAppSelector(selectJitterMethod);
+  const stepSizeMultiplier = useAppSelector(selectStepSizeMultiplier);
+  const adaptiveStepping = useAppSelector(selectAdaptiveStepping);
+  const volumeFilter = useAppSelector(selectVolumeFilter);
+  const occupancySkipping = useAppSelector(selectOccupancySkipping);
+  const occupancyDebugMode = useAppSelector(selectOccupancyDebugMode);
+  const macroCellSize = useAppSelector(selectMacroCellSize);
 
   return (
     <div>
       <Checkbox
         label="Gradient-adaptive step sizing"
         checked={adaptiveStepping}
-        onChange={setAdaptiveStepping}
+        onChange={(checked) => dispatch(setAdaptiveStepping(checked))}
       />
 
       <Select
@@ -74,7 +75,7 @@ export function RenderingControls() {
         options={STEP_SIZE_OPTIONS}
         disabled={adaptiveStepping}
         onChange={(value) =>
-          setStepSizeMultiplier(Number(value) as StepSizeMultiplier)
+          dispatch(setStepSizeMultiplier(Number(value) as StepSizeMultiplier))
         }
       />
 
@@ -82,20 +83,20 @@ export function RenderingControls() {
         label="Jitter Method"
         value={jitterMethod}
         options={JITTER_OPTIONS}
-        onChange={(value) => setJitterMethod(value as JitterMethod)}
+        onChange={(value) => dispatch(setJitterMethod(value as JitterMethod))}
       />
 
       <Select
         label="Volume Filter"
         value={volumeFilter}
         options={VOLUME_FILTER_OPTIONS}
-        onChange={(value) => setVolumeFilter(value as VolumeFilter)}
+        onChange={(value) => dispatch(setVolumeFilter(value as VolumeFilter))}
       />
 
       <Checkbox
         label="Empty-space skipping"
         checked={occupancySkipping}
-        onChange={setOccupancySkipping}
+        onChange={(checked) => dispatch(setOccupancySkipping(checked))}
       />
 
       {occupancySkipping && (
@@ -105,14 +106,14 @@ export function RenderingControls() {
             value={macroCellSize}
             options={MACRO_CELL_SIZE_OPTIONS}
             onChange={(value) =>
-              setMacroCellSize(Number(value) as MacroCellSize)
+              dispatch(setMacroCellSize(Number(value) as MacroCellSize))
             }
           />
 
           <Checkbox
             label="Show occupancy grid debug"
             checked={occupancyDebugMode}
-            onChange={setOccupancyDebugMode}
+            onChange={(checked) => dispatch(setOccupancyDebugMode(checked))}
           />
         </>
       )}
