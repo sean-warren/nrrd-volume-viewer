@@ -10,17 +10,32 @@ import {
   RangeTrackFill,
 } from "./styled";
 
-interface RangeSliderProps {
+export interface RangeSliderProps {
+  /** Label displayed above the slider */
   label: string;
+  /** Current minimum value */
   minValue: number;
+  /** Current maximum value */
   maxValue: number;
+  /** Absolute minimum allowed */
   min: number;
+  /** Absolute maximum allowed */
   max: number;
+  /** Minimum gap between min and max values */
   minGap: number;
+  /** Disables interaction when true (default: false) */
   disabled?: boolean;
+  /** Unit suffix for display (e.g., "mm", "%") */
+  unit?: string;
+  /** Called when either handle is dragged or values edited */
   onChange: (minValue: number, maxValue: number) => void;
+  /** CSS class for styled-component composition */
+  className?: string;
 }
 
+/**
+ * Dual-handle range slider with label and editable values.
+ */
 export const RangeSlider = ({
   label,
   minValue,
@@ -29,7 +44,9 @@ export const RangeSlider = ({
   max,
   minGap,
   disabled = false,
+  unit,
   onChange,
+  className,
 }: RangeSliderProps) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef<"min" | "max" | null>(null);
@@ -82,7 +99,7 @@ export const RangeSlider = ({
   const maxPercent = ((maxValue - min) / (max - min)) * 100;
 
   return (
-    <RangeSliderContainer $disabled={disabled}>
+    <RangeSliderContainer $disabled={disabled} className={className}>
       <RangeSliderHeader>
         <RangeSliderLabel>{label}</RangeSliderLabel>
         <EditableRange
@@ -91,6 +108,7 @@ export const RangeSlider = ({
           min={min}
           max={max}
           minGap={minGap}
+          unit={unit}
           onChange={onChange}
         />
       </RangeSliderHeader>

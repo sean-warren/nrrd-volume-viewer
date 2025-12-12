@@ -1,5 +1,5 @@
-import { EditableValue } from "shared/components";
 import { useCallback, useRef } from "react";
+import { EditableValue } from "shared/components";
 import {
   SliderContainer,
   SliderHandle,
@@ -10,15 +10,26 @@ import {
   SliderTrackFill,
 } from "./styled";
 
-interface SliderProps {
+export interface SliderProps {
+  /** Label displayed above the slider */
   label: string;
+  /** Current value */
   value: number;
+  /** Minimum value */
   min: number;
+  /** Maximum value */
   max: number;
+  /** Step increment for snapping */
   step: number;
+  /** Called when value changes via drag or input */
   onChange: (value: number) => void;
+  /** CSS class for styled-component composition */
+  className?: string;
 }
 
+/**
+ * Slider with label and editable numeric value.
+ */
 export const Slider = ({
   label,
   value,
@@ -26,6 +37,7 @@ export const Slider = ({
   max,
   step,
   onChange,
+  className,
 }: SliderProps) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const draggingRef = useRef(false);
@@ -74,7 +86,7 @@ export const Slider = ({
   const percent = ((value - min) / (max - min)) * 100;
 
   return (
-    <SliderContainer>
+    <SliderContainer className={className}>
       <SliderHeader>
         <SliderLabel>{label}</SliderLabel>
         <EditableValue

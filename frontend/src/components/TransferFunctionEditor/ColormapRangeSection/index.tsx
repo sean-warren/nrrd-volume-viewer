@@ -19,20 +19,27 @@ export const ColormapRangeSection = memo(function ColormapRangeSection({
   colormapMax,
   onChange,
 }: ColormapRangeSectionProps) {
+  // EditableRange works with display values (0-100), convert to/from normalized (0-1)
   const handleRangeChange = useCallback(
-    (newColormapMin: number, newColormapMax: number) => {
+    (newMin: number, newMax: number) => {
       onChange((prev) => ({
         ...prev,
-        colormapMin: newColormapMin,
-        colormapMax: newColormapMax,
+        colormapMin: newMin / 100,
+        colormapMax: newMax / 100,
       }));
     },
     [onChange]
   );
 
   const handleSliderChange = useCallback(
-    ([min, max]: [number, number]) => handleRangeChange(min, max),
-    [handleRangeChange]
+    ([min, max]: [number, number]) => {
+      onChange((prev) => ({
+        ...prev,
+        colormapMin: min,
+        colormapMax: max,
+      }));
+    },
+    [onChange]
   );
 
   const renderCanvas = useCallback(
@@ -50,9 +57,12 @@ export const ColormapRangeSection = memo(function ColormapRangeSection({
       <Header>
         <Label>Colormap Range</Label>
         <EditableRange
-          minValue={colormapMin}
-          maxValue={colormapMax}
-          asPercent
+          minValue={colormapMin * 100}
+          maxValue={colormapMax * 100}
+          min={0}
+          max={100}
+          precision={0}
+          unit="%"
           onChange={handleRangeChange}
         />
       </Header>

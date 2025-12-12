@@ -1,7 +1,7 @@
 import { theme } from "shared/styles/theme";
 import styled from "styled-components";
 
-export const CheckboxRow = styled.div`
+export const ToggleGroup = styled.div`
   display: flex;
   align-items: center;
   justify-content: space-between;

@@ -7,18 +7,18 @@ export const Container = styled.div`
 
 export const Label = styled.label`
   display: block;
+  margin-bottom: ${theme.spacing.xs};
   color: ${theme.colors.textSecondary};
   font-size: ${theme.fontSize.sm};
-  margin-bottom: ${theme.spacing.xs};
 `;
 
 export const SelectInput = styled.select`
   width: 100%;
   padding: ${theme.spacing.sm};
   background: ${theme.colors.backgroundLight};
+  color: ${theme.colors.text};
   border: 1px solid ${theme.colors.border};
   border-radius: 4px;
-  color: ${theme.colors.text};
   font-size: ${theme.fontSize.sm};
   cursor: pointer;
 

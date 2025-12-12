@@ -1,5 +1,7 @@
 export { Accordion } from "./Accordion";
-export { Checkbox } from "./Checkbox";
 export { EditableRange } from "./EditableRange";
 export { EditableValue } from "./EditableValue";
+export { RangeSlider } from "./RangeSlider";
 export { Select } from "./Select";
+export { Slider } from "./Slider";
+export { Toggle } from "./Toggle";

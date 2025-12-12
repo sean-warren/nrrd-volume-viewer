@@ -1,4 +1,4 @@
-import { Checkbox, Select } from "shared/components";
+import { Select, Toggle } from "shared/components";
 import {
   selectAdaptiveStepping,
   selectJitterMethod,
@@ -63,7 +63,7 @@ export function RenderingControls() {
 
   return (
     <div>
-      <Checkbox
+      <Toggle
         label="Gradient-adaptive step sizing"
         checked={adaptiveStepping}
         onChange={(checked) => dispatch(setAdaptiveStepping(checked))}
@@ -93,7 +93,7 @@ export function RenderingControls() {
         onChange={(value) => dispatch(setVolumeFilter(value as VolumeFilter))}
       />
 
-      <Checkbox
+      <Toggle
         label="Empty-space skipping"
         checked={occupancySkipping}
         onChange={(checked) => dispatch(setOccupancySkipping(checked))}
@@ -110,7 +110,7 @@ export function RenderingControls() {
             }
           />
 
-          <Checkbox
+          <Toggle
             label="Show occupancy grid debug"
             checked={occupancyDebugMode}
             onChange={(checked) => dispatch(setOccupancyDebugMode(checked))}

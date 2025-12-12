@@ -20,7 +20,7 @@ export const HiddenInput = styled.input`
   height: 0;
 `;
 
-export const Toggle = styled.div<{ $checked: boolean }>`
+export const StyledToggle = styled.div<{ $checked: boolean }>`
   position: relative;
   width: ${TOGGLE_WIDTH}px;
   height: ${TOGGLE_HEIGHT}px;

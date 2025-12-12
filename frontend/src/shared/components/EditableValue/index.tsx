@@ -2,29 +2,33 @@ import { memo, useCallback, useEffect, useRef, useState } from "react";
 import { Display, Input, Wrapper } from "./styled";
 
 export interface EditableValueProps {
-  /** Display text when not editing */
+  /** Text shown when not editing (can include formatting/units) */
   displayValue: string;
-  /** Current numeric value for the input */
+  /** Numeric value used when entering edit mode */
   value: number;
-  /** Minimum allowed value */
+  /** Minimum allowed value (default: 0) */
   min?: number;
-  /** Maximum allowed value */
+  /** Maximum allowed value (default: 1) */
   max?: number;
-  /** Called with validated value on blur/enter */
+  /** Decimal places for rounding when entering edit mode (default: 2) */
+  precision?: number;
+  /** Called with clamped value on blur or Enter */
   onChange: (value: number) => void;
+  /** CSS class for styled-component composition */
+  className?: string;
 }
 
 /**
- * An inline editable numeric value.
- * Double-click to edit, validates on blur or Enter.
- * Designed to feel like it was always editable.
+ * Inline editable numeric value. Double-click to edit, Enter/blur to commit.
  */
 export const EditableValue = memo(function EditableValue({
   displayValue,
   value,
   min = 0,
   max = 1,
+  precision = 2,
   onChange,
+  className,
 }: EditableValueProps) {
   const [isEditing, setIsEditing] = useState(false);
   const [inputValue, setInputValue] = useState("");
@@ -39,11 +43,10 @@ export const EditableValue = memo(function EditableValue({
   }, [isEditing]);
 
   const startEditing = useCallback(() => {
-    // Round to 2 decimal places to avoid floating point display issues
-    const rounded = Math.round(value * 100) / 100;
+    const rounded = Math.round(value * 10 ** precision) / 10 ** precision;
     setInputValue(rounded.toString());
     setIsEditing(true);
-  }, [value]);
+  }, [value, precision]);
 
   const commitValue = useCallback(() => {
     const parsed = parseFloat(inputValue);
@@ -66,12 +69,10 @@ export const EditableValue = memo(function EditableValue({
   );
 
   return (
-    <Wrapper>
-      {/* Display always renders to maintain size; hidden when editing */}
+    <Wrapper className={className}>
       <Display $hidden={isEditing} onDoubleClick={startEditing}>
         {displayValue}
       </Display>
-      {/* Input overlays when editing */}
       {isEditing && (
         <Input
           ref={inputRef}

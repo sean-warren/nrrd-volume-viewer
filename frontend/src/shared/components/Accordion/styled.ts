@@ -7,6 +7,7 @@ export const Header = styled.button<{ $collapsed: boolean }>`
   display: flex;
   align-items: center;
   justify-content: space-between;
+  text-align: left;
   width: 100%;
   padding: ${theme.spacing.sm} 0;
   background: none;
@@ -17,7 +18,6 @@ export const Header = styled.button<{ $collapsed: boolean }>`
   font-size: ${theme.fontSize.sm};
   font-weight: 500;
   cursor: pointer;
-  text-align: left;
 
   &:hover {
     color: ${theme.colors.accent};
@@ -25,8 +25,8 @@ export const Header = styled.button<{ $collapsed: boolean }>`
 `;
 
 export const Arrow = styled.span<{ $collapsed: boolean }>`
-  font-size: 10px;
   color: ${theme.colors.textMuted};
+  font-size: 10px;
   transform: rotate(${(p) => (p.$collapsed ? "0deg" : "90deg")});
   transition: transform 0.15s ease-out;
 `;
