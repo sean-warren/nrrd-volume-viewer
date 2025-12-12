@@ -27,11 +27,12 @@ export interface GradientWorkerProgress {
 export interface GradientWorkerComplete {
   type: "complete";
   gradients: Uint8Array;
-  maxGradient: number;
   shape: [number, number, number];
 }
 
-export type GradientWorkerOutput = GradientWorkerProgress | GradientWorkerComplete;
+export type GradientWorkerOutput =
+  | GradientWorkerProgress
+  | GradientWorkerComplete;
 
 function reportProgress(progress: number, stage: string) {
   const msg: GradientWorkerProgress = { type: "progress", progress, stage };
@@ -44,7 +45,7 @@ function reportProgress(progress: number, stage: string) {
 function computeGradientMagnitudeData(
   voxels: Uint8Array,
   shape: [number, number, number]
-): { gradients: Uint8Array; maxGradient: number } {
+): { gradients: Uint8Array } {
   const [width, height, depth] = shape;
   const totalVoxels = width * height * depth;
 
@@ -85,8 +86,7 @@ function computeGradientMagnitudeData(
   reportProgress(0.85, "Normalizing");
 
   // Compute normalization range (0.2% - 99.8% of min-max)
-  const { lowValue, highValue, maxGradient } =
-    computeNormalizationRange(rawGradients);
+  const { lowValue, highValue } = computeNormalizationRange(rawGradients);
 
   // Second pass: normalize using percentile range and quantize to Uint8
   const normalizedGradients = new Uint8Array(totalVoxels);
@@ -103,7 +103,7 @@ function computeGradientMagnitudeData(
 
   reportProgress(1, "Complete");
 
-  return { gradients: normalizedGradients, maxGradient };
+  return { gradients: normalizedGradients };
 }
 
 /**
@@ -112,7 +112,6 @@ function computeGradientMagnitudeData(
 function computeNormalizationRange(values: Float32Array): {
   lowValue: number;
   highValue: number;
-  maxGradient: number;
 } {
   let min = Infinity;
   let max = -Infinity;
@@ -127,7 +126,6 @@ function computeNormalizationRange(values: Float32Array): {
   return {
     lowValue: min + range * LOW_PERCENT,
     highValue: min + range * HIGH_PERCENT,
-    maxGradient: max,
   };
 }
 
@@ -256,10 +254,9 @@ self.onmessage = (e: MessageEvent<GradientWorkerInput>) => {
   const output: GradientWorkerComplete = {
     type: "complete",
     gradients: result.gradients,
-    maxGradient: result.maxGradient,
     shape,
   };
 
   // Transfer the buffer to avoid copying
-  self.postMessage(output, [output.gradients.buffer]);
+  self.postMessage(output, { transfer: [output.gradients.buffer] });
 };

@@ -1,9 +1,10 @@
 import {
-  selectActiveVolume,
-  selectActiveVolumeId,
-  selectLoadingVolume,
+  selectActiveViewport,
+  selectDataMetadata,
+  selectDocumentById,
   useAppSelector,
 } from "shared/store";
+import type { VolumeDocument } from "shared/types/document";
 import {
   Container,
   Label,
@@ -13,13 +14,20 @@ import {
 } from "./styled";
 
 export function LoadingIndicator() {
-  const loadingVolume = useAppSelector(selectLoadingVolume);
-  const activeVolumeId = useAppSelector(selectActiveVolumeId);
-  const activeVolume = useAppSelector(selectActiveVolume);
-  const gradientStatus = activeVolume?.gradientStatus ?? null;
+  // Get active document via viewport
+  const activeViewport = useAppSelector(selectActiveViewport);
+  const documentId = activeViewport?.documentId;
+  const document = useAppSelector((state) =>
+    selectDocumentById(state, documentId ?? null)
+  ) as VolumeDocument | undefined;
+  const dataId = document?.dataId;
+  const dataMetadata = useAppSelector((state) =>
+    dataId ? selectDataMetadata(state, dataId) : undefined
+  );
 
-  const isLoading = loadingVolume;
-  const isOptimizing = activeVolumeId && gradientStatus?.computing;
+  const isLoading = dataMetadata?.status === "loading";
+  const gradientStatus = dataMetadata?.gradientStatus;
+  const isOptimizing = dataId && gradientStatus?.computing;
 
   if (!isLoading && !isOptimizing) return null;
 

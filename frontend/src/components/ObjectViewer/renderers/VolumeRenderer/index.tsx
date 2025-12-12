@@ -5,14 +5,15 @@ import {
   disposeOccupancyGrid,
 } from "shared/lib/occupancyGrid";
 import {
-  selectCropBox,
+  selectDataMetadata,
+  selectDocumentById,
   selectMacroCellSize,
-  selectVolumeById,
   setOccupancyGrid,
   useAppSelector,
   useVolumeTexture,
 } from "shared/store";
-import type { OccupancyGridState, VolumeId } from "shared/types";
+import type { DocumentId, VolumeDocument } from "shared/types/document";
+import type { OccupancyGridState } from "shared/types";
 import { BoxGeometry } from "three";
 import { CropBoxHelper } from "../CropBoxHelper";
 import { getVolumeScale } from "./lib";
@@ -21,25 +22,48 @@ import { VolumeMaterial } from "./VolumeMaterial";
 const UNIT_CUBE_GEOMETRY = new BoxGeometry(1, 1, 1);
 
 interface VolumeRendererProps {
-  volumeId: VolumeId;
+  documentId: DocumentId;
 }
 
-export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
-  const volume = useAppSelector((state) => selectVolumeById(state, volumeId));
-  const texture = useVolumeTexture(volumeId);
+export function VolumeRenderer({ documentId }: VolumeRendererProps) {
+  // Get document and its data
+  const document = useAppSelector((state) =>
+    selectDocumentById(state, documentId)
+  ) as VolumeDocument | undefined;
+  const dataId = document?.dataId;
+  const dataMetadata = useAppSelector((state) =>
+    dataId ? selectDataMetadata(state, dataId) : undefined
+  );
+
+  // GPU resources from cache
+  const texture = useVolumeTexture(dataId);
+
+  // Global rendering technique settings
   const macroCellSize = useAppSelector(selectMacroCellSize);
-  const cropBox = useAppSelector(selectCropBox);
+
+  // CropBox from document settings (per-object)
+  const cropBox = document?.settings.cropBox;
+
   const gl = useThree((state) => state.gl);
   const invalidate = useThree((state) => state.invalidate);
 
   // Track the current occupancy grid for cleanup
   const occupancyGridRef = useRef<OccupancyGridState | null>(null);
 
-  const volumeScale = useMemo(() => getVolumeScale(volume), [volume]);
+  // Compute volume scale from data metadata
+  const volumeScale = useMemo(() => {
+    if (!dataMetadata?.shape || !dataMetadata?.voxelSize) {
+      return [1, 1, 1] as [number, number, number];
+    }
+    return getVolumeScale({
+      shape: dataMetadata.shape,
+      voxelSize: dataMetadata.voxelSize,
+    });
+  }, [dataMetadata?.shape, dataMetadata?.voxelSize]);
 
   // Build occupancy grid when volume texture is available or macro cell size changes
   useEffect(() => {
-    if (!texture) return;
+    if (!texture || !dataMetadata?.shape || !dataId) return;
 
     // Dispose previous grid if it exists
     if (occupancyGridRef.current) {
@@ -47,11 +71,16 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
     }
 
     // Build new occupancy grid with current macro cell size
-    const grid = buildOccupancyGrid(texture, volume.shape, gl, macroCellSize);
+    const grid = buildOccupancyGrid(
+      texture,
+      dataMetadata.shape,
+      gl,
+      macroCellSize
+    );
     occupancyGridRef.current = grid;
 
-    // Store in texture cache
-    setOccupancyGrid(volumeId, grid);
+    // Store in GPU cache
+    setOccupancyGrid(dataId, grid);
 
     invalidate();
 
@@ -62,16 +91,18 @@ export function VolumeRenderer({ volumeId }: VolumeRendererProps) {
         occupancyGridRef.current = null;
       }
     };
-  }, [texture, volume.shape, volumeId, gl, macroCellSize, invalidate]);
+  }, [texture, dataMetadata?.shape, dataId, gl, macroCellSize, invalidate]);
 
-  if (!volume) return null;
+  if (!document || !dataMetadata) return null;
 
   return (
     <>
       <mesh geometry={UNIT_CUBE_GEOMETRY} scale={volumeScale}>
-        <VolumeMaterial volumeId={volumeId} />
+        <VolumeMaterial documentId={documentId} />
       </mesh>
-      {cropBox.showBounds && <CropBoxHelper volumeScale={volumeScale} />}
+      {cropBox?.showBounds && (
+        <CropBoxHelper volumeScale={volumeScale} cropBox={cropBox} />
+      )}
     </>
   );
 }

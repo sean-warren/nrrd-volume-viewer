@@ -2,12 +2,18 @@ import { Eye, EyeOff } from "lucide-react";
 import { useCallback, useMemo } from "react";
 import { RangeSlider, Toggle } from "shared/components";
 import {
-  selectActiveVolume,
-  selectCropBox,
-  updateCropBox,
+  selectActiveViewport,
+  selectDataMetadata,
+  selectDocumentById,
+  updateVolumeSettings,
   useAppDispatch,
   useAppSelector,
 } from "shared/store";
+import {
+  defaultCropBoxSettings,
+  type CropBoxSettings,
+  type VolumeDocument,
+} from "shared/types/document";
 import { ToggleGroup, VisibilityButton } from "./styled";
 
 type Axis = 0 | 1 | 2;
@@ -20,18 +26,45 @@ const AXIS_LABELS: Record<Axis, string> = {
 
 export function CropBoxControls() {
   const dispatch = useAppDispatch();
-  const cropBox = useAppSelector(selectCropBox);
-  const volume = useAppSelector(selectActiveVolume);
 
-  // Calculate real world dimensions from volume
+  // Get active document via viewport
+  const activeViewport = useAppSelector(selectActiveViewport);
+  const documentId = activeViewport?.documentId;
+  const document = useAppSelector((state) =>
+    selectDocumentById(state, documentId ?? null)
+  ) as VolumeDocument | undefined;
+
+  // Get data metadata for shape/voxelSize
+  const dataId = document?.dataId;
+  const dataMetadata = useAppSelector((state) =>
+    dataId ? selectDataMetadata(state, dataId) : undefined
+  );
+
+  // CropBox from document settings (per-object)
+  const cropBox = document?.settings.cropBox ?? defaultCropBoxSettings;
+
+  // Helper to update cropBox within document settings
+  const updateCropBox = useCallback(
+    (changes: Partial<CropBoxSettings>) => {
+      if (!documentId) return;
+      dispatch(
+        updateVolumeSettings(documentId, {
+          cropBox: { ...cropBox, ...changes },
+        })
+      );
+    },
+    [documentId, cropBox, dispatch]
+  );
+
+  // Calculate real world dimensions from data metadata
   const worldSize = useMemo<[number, number, number]>(() => {
-    if (!volume) return [1, 1, 1];
+    if (!dataMetadata?.shape || !dataMetadata?.voxelSize) return [1, 1, 1];
     return [
-      volume.shape[0] * volume.voxelSize,
-      volume.shape[1] * volume.voxelSize,
-      volume.shape[2] * volume.voxelSize,
+      dataMetadata.shape[0] * dataMetadata.voxelSize,
+      dataMetadata.shape[1] * dataMetadata.voxelSize,
+      dataMetadata.shape[2] * dataMetadata.voxelSize,
     ];
-  }, [volume]);
+  }, [dataMetadata?.shape, dataMetadata?.voxelSize]);
 
   // Convert normalized (0-1) to world coordinates
   const toWorld = (normalized: number, axis: Axis) =>
@@ -54,9 +87,9 @@ export function CropBoxControls() {
       const extents = [...cropBox.extents] as [number, number, number];
       center[axis] = (normalizedMin + normalizedMax) / 2;
       extents[axis] = normalizedMax - normalizedMin;
-      dispatch(updateCropBox({ center, extents }));
+      updateCropBox({ center, extents });
     },
-    [cropBox.center, cropBox.extents, dispatch, worldSize]
+    [cropBox.center, cropBox.extents, updateCropBox, worldSize]
   );
 
   const [minX, maxX] = getRange(0);
@@ -64,7 +97,7 @@ export function CropBoxControls() {
   const [minZ, maxZ] = getRange(2);
 
   // Minimum gap is 1 voxel in world units
-  const minGap = volume?.voxelSize ?? 0.01;
+  const minGap = dataMetadata?.voxelSize ?? 0.01;
 
   return (
     <div>
@@ -72,12 +105,10 @@ export function CropBoxControls() {
         <Toggle
           label="Apply crop"
           checked={cropBox.enabled}
-          onChange={(checked) => dispatch(updateCropBox({ enabled: checked }))}
+          onChange={(checked) => updateCropBox({ enabled: checked })}
         />
         <VisibilityButton
-          onClick={() =>
-            dispatch(updateCropBox({ showBounds: !cropBox.showBounds }))
-          }
+          onClick={() => updateCropBox({ showBounds: !cropBox.showBounds })}
           $visible={cropBox.showBounds}
           title={cropBox.showBounds ? "Hide bounds" : "Show bounds"}
         >

@@ -16,7 +16,7 @@ export const CLIPPING_PLANES = {
 export const CAMERA_DEFAULTS = {
   position: [0, 0, 2] as const,
   zoomFactor: 1.1,
-  animationDuration: 0.3, // seconds
+  animationDuration: 0.2,
 };
 
 export type QuaternionTuple = [number, number, number, number];
@@ -27,32 +27,19 @@ export interface AnimationState {
   elapsed: number;
 }
 
-/**
- * Clamp a zoom value within the allowed range.
- */
 export function clampZoom(zoom: number): number {
   return Math.max(ZOOM_LIMITS.min, Math.min(ZOOM_LIMITS.max, zoom));
 }
 
-/**
- * Convert a quaternion tuple to a Three.js Quaternion, normalized.
- */
 export function tupleToQuaternion(tuple: QuaternionTuple): Quaternion {
   return new Quaternion(...tuple).normalize();
 }
 
-/**
- * Convert a Three.js Quaternion to a tuple, normalized.
- */
 export function quaternionToTuple(q: Quaternion): QuaternionTuple {
   q.normalize();
   return [q.x, q.y, q.z, q.w];
 }
 
-/**
- * Ensure the quaternion takes the shortest rotation path by flipping if needed.
- * Modifies targetQ in place if the dot product with startQ is negative.
- */
 export function ensureShortestPath(
   startQ: Quaternion,
   targetQ: Quaternion
@@ -62,10 +49,6 @@ export function ensureShortestPath(
   }
 }
 
-/**
- * Compute camera position, quaternion, and up vector from a target quaternion.
- * Returns objects that can be copied to the camera.
- */
 export function computeCameraTransform(
   quaternion: Quaternion,
   distance: number
@@ -76,9 +59,6 @@ export function computeCameraTransform(
   return { position, up };
 }
 
-/**
- * Apply a quaternion orientation to the camera and optionally sync TrackballControls.
- */
 export function applyCameraOrientation(
   camera: Camera,
   quaternion: Quaternion,

@@ -1,13 +1,15 @@
-import { useFrame, useThree } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useFrame } from "@react-three/fiber";
+import type { RefObject } from "react";
+import { useCallback, useMemo, useRef } from "react";
 import {
-  selectCameraQuaternion,
-  setTargetCameraQuaternion,
+  selectActiveViewportId,
+  updateViewportCamera,
   useAppDispatch,
   useAppSelector,
-  type QuaternionTuple,
 } from "shared/store";
-import { Mesh, MeshStandardMaterial, Quaternion } from "three";
+import type { QuaternionTuple } from "shared/types/viewport";
+import type { Camera } from "three";
+import { Mesh, MeshStandardMaterial } from "three";
 import type { FaceIndex } from "../lib";
 import {
   AXIS_COLORS,
@@ -16,17 +18,16 @@ import {
   getQuaternionForFace,
 } from "../lib";
 
-/**
- * Interactive 3D cube that displays axis-labeled faces and responds to clicks.
- * The cube's rotation is synchronized with the main viewport camera (inverted).
- */
-export function Cube() {
+interface CubeProps {
+  cameraRef?: RefObject<Camera | null>;
+  onHoverChange?: (hovered: boolean) => void;
+}
+
+export function Cube({ cameraRef, onHoverChange }: CubeProps) {
   const meshRef = useRef<Mesh>(null);
   const dispatch = useAppDispatch();
-  const cameraQuaternion = useAppSelector(selectCameraQuaternion);
-  const invalidate = useThree((s) => s.invalidate);
+  const activeViewportId = useAppSelector(selectActiveViewportId);
 
-  // Create face materials once (order matches BoxGeometry: +X, -X, +Y, -Y, +Z, -Z)
   const materials = useMemo(
     () =>
       [
@@ -47,25 +48,20 @@ export function Cube() {
     []
   );
 
-  // Request re-render when camera orientation changes
-  useEffect(() => {
-    invalidate();
-  }, [cameraQuaternion, invalidate]);
-
-  // Sync cube rotation with camera (inverted so cube shows what camera sees)
+  // Sync cube rotation with main camera (inverted so cube shows what camera sees)
   useFrame(() => {
-    if (!meshRef.current) return;
+    const mainCamera = cameraRef?.current;
+    if (!meshRef.current || !mainCamera) return;
 
-    const q = new Quaternion(...cameraQuaternion).normalize().invert();
+    const q = mainCamera.quaternion.clone().normalize().invert();
     meshRef.current.quaternion.copy(q);
   });
 
   const handleClick = useCallback(
     (event: { stopPropagation: () => void; faceIndex?: number }) => {
       event.stopPropagation();
-      if (event.faceIndex === undefined) return;
+      if (event.faceIndex === undefined || !activeViewportId) return;
 
-      // BoxGeometry uses 2 triangles per face, so divide by 2 to get face index
       const faceIndex = Math.floor(event.faceIndex / 2) as FaceIndex;
       const targetQ = getQuaternionForFace(faceIndex);
       const tuple: QuaternionTuple = [
@@ -74,13 +70,29 @@ export function Cube() {
         targetQ.z,
         targetQ.w,
       ];
-      dispatch(setTargetCameraQuaternion(tuple));
+      dispatch(
+        updateViewportCamera(activeViewportId, { targetQuaternion: tuple })
+      );
     },
-    [dispatch]
+    [dispatch, activeViewportId]
   );
 
+  const handlePointerOver = useCallback(() => {
+    onHoverChange?.(true);
+  }, [onHoverChange]);
+
+  const handlePointerOut = useCallback(() => {
+    onHoverChange?.(false);
+  }, [onHoverChange]);
+
   return (
-    <mesh ref={meshRef} material={materials} onClick={handleClick}>
+    <mesh
+      ref={meshRef}
+      material={materials}
+      onClick={handleClick}
+      onPointerOver={handlePointerOver}
+      onPointerOut={handlePointerOut}
+    >
       <boxGeometry args={[1, 1, 1]} />
     </mesh>
   );

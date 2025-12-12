@@ -48,7 +48,7 @@ export const CollapseButton = styled.button<{ $collapsed: boolean }>`
   user-select: none;
 
   &:hover {
-    background: ${theme.colors.background};
+    background: ${theme.colors.backgroundLight};
     color: ${theme.colors.text};
     border-color: ${theme.colors.accent};
   }

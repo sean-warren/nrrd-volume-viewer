@@ -1,22 +1,39 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type {
-  CropBox,
   JitterMethod,
   MacroCellSize,
-  RenderingSettings,
   StepSizeMultiplier,
   VolumeFilter,
-} from "shared/types";
+} from "shared/types/viewport";
+import type { CropBoxSettings } from "shared/types/document";
 
-export const defaultCropBox: CropBox = {
+/**
+ * Global rendering technique settings.
+ * These control quality/performance tradeoffs and apply to all volume rendering.
+ * Per-object appearance settings (colormap, opacity, cropBox) live on DocumentObject.
+ */
+export interface RenderingTechniqueSettings {
+  jitterMethod: JitterMethod;
+  stepSizeMultiplier: StepSizeMultiplier;
+  volumeFilter: VolumeFilter;
+  occupancySkipping: boolean;
+  occupancyDebugMode: boolean;
+  macroCellSize: MacroCellSize;
+  adaptiveStepping: boolean;
+  /** @deprecated Use document.settings.cropBox instead */
+  cropBox: CropBoxSettings;
+}
+
+/** @deprecated Use defaultCropBoxSettings from document.ts */
+export const defaultCropBox: CropBoxSettings = {
   enabled: false,
   showBounds: false,
   center: [0.5, 0.5, 0.5],
-  orientation: [1, 0, 0, 0], // Identity quaternion (w, x, y, z)
+  orientation: [1, 0, 0, 0],
   extents: [1, 1, 1],
 };
 
-export const defaultRenderingSettings: RenderingSettings = {
+export const defaultRenderingSettings: RenderingTechniqueSettings = {
   jitterMethod: "wang_hash",
   stepSizeMultiplier: 1,
   volumeFilter: "linear",
@@ -62,11 +79,13 @@ export const renderingSlice = createSlice({
       state.adaptiveStepping = action.payload;
     },
 
-    setCropBox: (state, action: PayloadAction<CropBox>) => {
+    /** @deprecated Use updateVolumeSettings with cropBox */
+    setCropBox: (state, action: PayloadAction<CropBoxSettings>) => {
       state.cropBox = action.payload;
     },
 
-    updateCropBox: (state, action: PayloadAction<Partial<CropBox>>) => {
+    /** @deprecated Use updateVolumeSettings with cropBox */
+    updateCropBox: (state, action: PayloadAction<Partial<CropBoxSettings>>) => {
       state.cropBox = { ...state.cropBox, ...action.payload };
     },
   },
@@ -84,31 +103,35 @@ export const {
   updateCropBox,
 } = renderingSlice.actions;
 
-export const selectRenderingSettings = (state: { rendering: RenderingSettings }) =>
+// Selectors
+type StateWithRendering = { rendering: RenderingTechniqueSettings };
+
+export const selectRenderingSettings = (state: StateWithRendering) =>
   state.rendering;
 
-export const selectJitterMethod = (state: { rendering: RenderingSettings }) =>
+export const selectJitterMethod = (state: StateWithRendering) =>
   state.rendering.jitterMethod;
 
-export const selectStepSizeMultiplier = (state: { rendering: RenderingSettings }) =>
+export const selectStepSizeMultiplier = (state: StateWithRendering) =>
   state.rendering.stepSizeMultiplier;
 
-export const selectVolumeFilter = (state: { rendering: RenderingSettings }) =>
+export const selectVolumeFilter = (state: StateWithRendering) =>
   state.rendering.volumeFilter;
 
-export const selectOccupancySkipping = (state: { rendering: RenderingSettings }) =>
+export const selectOccupancySkipping = (state: StateWithRendering) =>
   state.rendering.occupancySkipping;
 
-export const selectOccupancyDebugMode = (state: { rendering: RenderingSettings }) =>
+export const selectOccupancyDebugMode = (state: StateWithRendering) =>
   state.rendering.occupancyDebugMode;
 
-export const selectMacroCellSize = (state: { rendering: RenderingSettings }) =>
+export const selectMacroCellSize = (state: StateWithRendering) =>
   state.rendering.macroCellSize;
 
-export const selectAdaptiveStepping = (state: { rendering: RenderingSettings }) =>
+export const selectAdaptiveStepping = (state: StateWithRendering) =>
   state.rendering.adaptiveStepping;
 
-export const selectCropBox = (state: { rendering: RenderingSettings }) =>
+/** @deprecated Use document.settings.cropBox instead */
+export const selectCropBox = (state: StateWithRendering) =>
   state.rendering.cropBox;
 
 export default renderingSlice.reducer;

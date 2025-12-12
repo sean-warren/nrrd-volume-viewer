@@ -3,6 +3,7 @@ export const theme = {
     // Backgrounds
     canvasBackground: "#000000",
     backgroundLight: "#2a2a2a",
+    backgroundLightTransparent: "rgba(42, 42, 42, 0.5)",
 
     // Borders
     border: "#555",

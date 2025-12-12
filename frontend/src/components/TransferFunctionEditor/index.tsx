@@ -27,8 +27,6 @@ export function TransferFunctionEditor({
 }: TransferFunctionEditorProps) {
   return (
     <Container>
-      <ColormapSection colormap={value.colormap} onChange={onChange} />
-      <OpacitySection opacity={value.opacity} onChange={onChange} />
       <AttenuationSection
         rangeMin={value.rangeMin}
         rangeMax={value.rangeMax}
@@ -45,6 +43,8 @@ export function TransferFunctionEditor({
         colormapMax={value.colormapMax}
         onChange={onChange}
       />
+      <ColormapSection colormap={value.colormap} onChange={onChange} />
+      <OpacitySection opacity={value.opacity} onChange={onChange} />
     </Container>
   );
 }

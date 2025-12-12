@@ -4,6 +4,9 @@ import styled, { css } from "styled-components";
 export const Container = styled.div`
   position: absolute;
   top: ${theme.spacing.md};
+  background-color: ${theme.colors.backgroundLightTransparent};
+  border-radius: 4px;
+  padding: 6px;
   right: var(--sidebar-offset, 48px);
   width: 100px;
   height: 100px;

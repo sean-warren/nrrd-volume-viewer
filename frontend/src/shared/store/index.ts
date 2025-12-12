@@ -5,17 +5,19 @@ import {
   type TypedUseSelectorHook,
 } from "react-redux";
 
-import cameraReducer from "./slices/cameraSlice";
+import projectReducer from "./slices/projectSlice";
 import renderingReducer from "./slices/renderingSlice";
 import viewportsReducer from "./slices/viewportsSlice";
+// Legacy imports for VolumeLoader compatibility (not exported)
 import volumesReducer from "./slices/volumesSlice";
 
 export const store = configureStore({
   reducer: {
-    camera: cameraReducer,
-    volumes: volumesReducer,
+    project: projectReducer,
     viewports: viewportsReducer,
     rendering: renderingReducer,
+    // Legacy slice for VolumeLoader compatibility
+    volumes: volumesReducer,
   },
   middleware: (getDefaultMiddleware) => getDefaultMiddleware(),
 });
@@ -25,51 +27,53 @@ export type AppDispatch = typeof store.dispatch;
 export const useAppDispatch: () => AppDispatch = useDispatch;
 export const useAppSelector: TypedUseSelectorHook<RootState> = useSelector;
 
-// Camera
-export {
-  selectCameraQuaternion,
-  selectTargetCameraQuaternion,
-  selectTargetZoom,
-  setQuaternion as setCameraQuaternion,
-  setTargetQuaternion as setTargetCameraQuaternion,
-  setTargetZoom,
-  type QuaternionTuple,
-} from "./slices/cameraSlice";
+// ============ NEW API ============
 
-// Volumes
+// Project & Documents
 export {
-  addVolume,
-  defaultAttributes,
-  generateVolumeId,
-  removeVolume,
-  selectActiveVolume,
-  selectActiveVolumeId,
-  selectLoadingVolume,
-  selectVolumeById,
-  selectVolumes,
-  setActiveVolume,
-  setLoading as setLoadingVolume,
-  updateVolume,
-  updateVolumeAttributes,
-} from "./slices/volumesSlice";
+  addDocument,
+  removeDocument,
+  selectAllDataMetadata,
+  selectDataMetadata,
+  selectDocumentById,
+  selectDocumentIds,
+  selectDocuments,
+  selectProject,
+  selectProjectName,
+  selectRootDocumentIds,
+  setDataLoadingStatus,
+  setDataMetadata,
+  setProjectName,
+  updateDataMetadata,
+  updateDocument,
+  updateVolumeSettings,
+} from "./slices/projectSlice";
 
-// Viewports
+// Viewports (updated)
 export {
   addViewport,
+  bindDocumentToViewport,
   generateViewportId,
+  removeViewport,
+  selectActiveViewport,
+  selectActiveViewportCamera,
   selectActiveViewportId,
+  selectActiveViewportQuaternion,
+  selectActiveViewportTargetQuaternion,
+  selectActiveViewportTargetZoom,
   selectViewportById,
+  selectViewportIds,
   selectViewports,
   setActiveViewport,
+  setViewMode,
   updateViewport,
+  updateViewportCamera,
 } from "./slices/viewportsSlice";
 
-// Rendering
+// Rendering (technique settings only)
 export {
-  defaultCropBox,
   defaultRenderingSettings,
   selectAdaptiveStepping,
-  selectCropBox,
   selectJitterMethod,
   selectMacroCellSize,
   selectOccupancyDebugMode,
@@ -78,32 +82,43 @@ export {
   selectStepSizeMultiplier,
   selectVolumeFilter,
   setAdaptiveStepping,
-  setCropBox,
   setJitterMethod,
   setMacroCellSize,
   setOccupancyDebugMode,
   setOccupancySkipping,
   setStepSizeMultiplier,
   setVolumeFilter,
-  updateCropBox,
 } from "./slices/renderingSlice";
 
-// Texture Cache
+// GPU Cache
 export {
-  getTextureCacheSnapshot,
-  getVolumeTextures,
-  removeVolumeTextures,
+  getGpuCacheSnapshot,
+  getGpuResources,
+  removeGpuResources,
   setGradientTexture,
   setOccupancyGrid,
   setVolumeTexture,
-  subscribeToTextureCache,
-  type VolumeTextures,
-} from "./textureCache";
+  subscribeToGpuCache,
+  type GpuResources,
+} from "./gpuCache";
 
-// Texture Hooks
+// GPU Cache Hooks
 export {
-  useVolumeTextures,
-  useVolumeTexture,
-  useOccupancyGrid,
   useGradientTexture,
+  useGpuResources,
+  useOccupancyGrid,
+  useVolumeTexture,
 } from "./hooks";
+
+// ============ LEGACY INTERNAL API (for VolumeLoader compatibility) ============
+// These are not exported but kept for internal use
+
+// Re-export only what VolumeLoader needs directly
+export {
+  defaultAttributes,
+  generateVolumeId,
+  updateVolume,
+} from "./slices/volumesSlice";
+
+// Legacy texture cache hooks (for VolumeLoader)
+export { useVolumeTextures } from "./hooks";

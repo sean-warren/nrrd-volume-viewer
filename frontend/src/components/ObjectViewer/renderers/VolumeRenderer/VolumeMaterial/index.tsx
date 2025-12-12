@@ -8,19 +8,20 @@ import {
 } from "shared/lib/volumeShader";
 import {
   selectAdaptiveStepping,
-  selectCropBox,
+  selectDataMetadata,
+  selectDocumentById,
   selectJitterMethod,
   selectOccupancyDebugMode,
   selectOccupancySkipping,
   selectStepSizeMultiplier,
-  selectVolumeById,
   selectVolumeFilter,
   useAppSelector,
   useGradientTexture,
   useOccupancyGrid,
   useVolumeTexture,
 } from "shared/store";
-import type { JitterMethod, VolumeId } from "shared/types";
+import type { DocumentId, VolumeDocument } from "shared/types/document";
+import type { JitterMethod } from "shared/types";
 import {
   DoubleSide,
   LinearFilter,
@@ -42,7 +43,7 @@ const JITTER_METHOD_MAP: Record<JitterMethod, number> = {
 };
 
 interface Props {
-  volumeId: VolumeId;
+  documentId: DocumentId;
 }
 
 /**
@@ -55,27 +56,38 @@ interface Props {
  * To add a uniform: add it to the shader, add initial value in useMemo,
  * add a useEffect to update it, and call invalidate() after (on-demand rendering).
  */
-export function VolumeMaterial({ volumeId }: Props) {
+export function VolumeMaterial({ documentId }: Props) {
   const materialRef = useRef<ShaderMaterial>(null);
   const invalidate = useThree((s) => s.invalidate);
 
-  // Redux selectors for rendering settings
+  // Global rendering technique settings
   const jitterMethod = useAppSelector(selectJitterMethod);
   const stepSizeMultiplier = useAppSelector(selectStepSizeMultiplier);
   const volumeFilter = useAppSelector(selectVolumeFilter);
   const occupancySkipping = useAppSelector(selectOccupancySkipping);
   const occupancyDebugMode = useAppSelector(selectOccupancyDebugMode);
   const adaptiveStepping = useAppSelector(selectAdaptiveStepping);
-  const cropBox = useAppSelector(selectCropBox);
 
-  // Volume state from Redux
-  const volume = useAppSelector((state) => selectVolumeById(state, volumeId));
+  // Document state from Redux (per-object appearance settings)
+  const document = useAppSelector((state) =>
+    selectDocumentById(state, documentId)
+  ) as VolumeDocument | undefined;
+  const dataId = document?.dataId;
 
-  // Textures from cache
-  const texture = useVolumeTexture(volumeId);
-  const occupancyGrid = useOccupancyGrid(volumeId);
-  const gradientTexture = useGradientTexture(volumeId);
+  // Data metadata for shape
+  const dataMetadata = useAppSelector((state) =>
+    dataId ? selectDataMetadata(state, dataId) : undefined
+  );
 
+  // CropBox from document settings (per-object)
+  const cropBox = document?.settings.cropBox;
+
+  // GPU resources from cache
+  const texture = useVolumeTexture(dataId);
+  const occupancyGrid = useOccupancyGrid(dataId);
+  const gradientTexture = useGradientTexture(dataId);
+
+  // Appearance settings from document
   const {
     colormap,
     opacity,
@@ -83,7 +95,7 @@ export function VolumeMaterial({ volumeId }: Props) {
     rangeMax,
     colormapMin,
     colormapMax,
-  } = volume?.attributes ?? {
+  } = document?.settings ?? {
     colormap: "turbo" as const,
     opacity: 0.8,
     rangeMin: 0,
@@ -149,13 +161,13 @@ export function VolumeMaterial({ volumeId }: Props) {
 
   useEffect(() => {
     const mat = materialRef.current;
-    if (!mat || !texture || !volume) return;
+    if (!mat || !texture || !dataMetadata?.shape) return;
 
     mat.uniforms.uVolume.value = texture;
-    mat.uniforms.uVolumeSize.value.set(...volume.shape);
+    mat.uniforms.uVolumeSize.value.set(...dataMetadata.shape);
 
     invalidate();
-  }, [texture, volume, invalidate]);
+  }, [texture, dataMetadata?.shape, invalidate]);
 
   useEffect(() => {
     if (!texture) return;
@@ -231,7 +243,7 @@ export function VolumeMaterial({ volumeId }: Props) {
   // Update crop box uniforms
   useEffect(() => {
     const mat = materialRef.current;
-    if (!mat) return;
+    if (!mat || !cropBox) return;
 
     mat.uniforms.uCropBoxEnabled.value = cropBox.enabled;
 

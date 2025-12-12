@@ -1,13 +1,12 @@
-import { selectCropBox, useAppSelector } from "shared/store";
+import type { CropBoxSettings } from "shared/types/document";
 import { BoxGeometry } from "three";
 
 interface CropBoxHelperProps {
   volumeScale: [number, number, number];
+  cropBox: CropBoxSettings;
 }
 
-export function CropBoxHelper({ volumeScale }: CropBoxHelperProps) {
-  const cropBox = useAppSelector(selectCropBox);
-
+export function CropBoxHelper({ volumeScale, cropBox }: CropBoxHelperProps) {
   // Convert crop box center/extents (normalized 0-1) to world coordinates
   // The volume mesh is centered at origin with scale volumeScale
   const boxCenter: [number, number, number] = [

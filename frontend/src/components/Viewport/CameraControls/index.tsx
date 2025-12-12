@@ -1,15 +1,17 @@
 import { OrthographicCamera, TrackballControls } from "@react-three/drei";
 import { useFrame, useThree } from "@react-three/fiber";
+import type { RefObject } from "react";
 import { useCallback, useEffect, useRef } from "react";
 import {
-  selectTargetCameraQuaternion,
-  selectTargetZoom,
-  setCameraQuaternion,
-  setTargetCameraQuaternion,
-  setTargetZoom,
+  selectActiveViewportId,
+  selectActiveViewportTargetQuaternion,
+  selectActiveViewportTargetZoom,
+  updateViewportCamera,
   useAppDispatch,
   useAppSelector,
 } from "shared/store";
+import type { QuaternionTuple } from "shared/types/viewport";
+import type { Camera } from "three";
 import { Quaternion } from "three";
 import type { TrackballControls as TrackballControlsImpl } from "three-stdlib";
 import {
@@ -24,10 +26,17 @@ import {
   tupleToQuaternion,
 } from "./lib";
 
-export function CameraControls() {
+interface CameraControlsProps {
+  cameraRef?: RefObject<Camera | null>;
+}
+
+export function CameraControls({ cameraRef }: CameraControlsProps) {
   const dispatch = useAppDispatch();
-  const targetCameraQuaternion = useAppSelector(selectTargetCameraQuaternion);
-  const targetZoom = useAppSelector(selectTargetZoom);
+  const activeViewportId = useAppSelector(selectActiveViewportId);
+  const targetCameraQuaternion = useAppSelector(
+    selectActiveViewportTargetQuaternion
+  );
+  const targetZoom = useAppSelector(selectActiveViewportTargetZoom);
 
   const { setFrameloop, invalidate, camera, gl, controls } = useThree(
     (state) => ({
@@ -40,6 +49,35 @@ export function CameraControls() {
   );
 
   const animationRef = useRef<AnimationState | null>(null);
+
+  // Set the camera ref for external access (e.g., ViewCube)
+  useEffect(() => {
+    if (cameraRef) {
+      (cameraRef as React.MutableRefObject<Camera | null>).current = camera;
+    }
+    return () => {
+      if (cameraRef) {
+        (cameraRef as React.MutableRefObject<Camera | null>).current = null;
+      }
+    };
+  }, [camera, cameraRef]);
+
+  // Use refs for stable callback access (prevents re-render issues during drag)
+  const activeViewportIdRef = useRef(activeViewportId);
+  activeViewportIdRef.current = activeViewportId;
+
+  const updateCamera = useCallback(
+    (updates: {
+      quaternion?: QuaternionTuple;
+      targetQuaternion?: QuaternionTuple | null;
+      targetZoom?: number | null;
+    }) => {
+      if (activeViewportIdRef.current) {
+        dispatch(updateViewportCamera(activeViewportIdRef.current, updates));
+      }
+    },
+    [dispatch]
+  );
 
   // Manual zoom handling (TrackballControls zoom interferes with other controls)
   useEffect(() => {
@@ -70,22 +108,21 @@ export function CameraControls() {
     return () => resizeObserver.disconnect();
   }, [gl, invalidate]);
 
-  // TrackballControls event handlers
   const handleControlsStart = useCallback(() => {
-    dispatch(setTargetCameraQuaternion(null));
+    animationRef.current = null;
     setFrameloop("always");
-  }, [dispatch, setFrameloop]);
-
-  const handleControlsEnd = useCallback(() => {
-    setFrameloop("demand");
   }, [setFrameloop]);
 
-  const handleControlsChange = useCallback(() => {
-    dispatch(setCameraQuaternion(quaternionToTuple(camera.quaternion)));
-    invalidate();
-  }, [camera, dispatch, invalidate]);
+  const handleControlsEnd = useCallback(() => {
+    const finalQ = quaternionToTuple(camera.quaternion);
+    updateCamera({ quaternion: finalQ, targetQuaternion: null });
+    setFrameloop("demand");
+  }, [camera, updateCamera, setFrameloop]);
 
-  // Ensure frameloop is reset on unmount
+  const handleControlsChange = useCallback(() => {
+    invalidate();
+  }, [invalidate]);
+
   useEffect(() => {
     return () => setFrameloop("demand");
   }, [setFrameloop]);
@@ -94,12 +131,11 @@ export function CameraControls() {
   useEffect(() => {
     if (targetZoom === null) return;
 
-    // eslint-disable-next-line react-hooks/immutability
     camera.zoom = clampZoom(targetZoom);
     camera.updateProjectionMatrix();
     invalidate();
-    dispatch(setTargetZoom(null));
-  }, [targetZoom, camera, invalidate, dispatch]);
+    updateCamera({ targetZoom: null });
+  }, [targetZoom, camera, invalidate, updateCamera]);
 
   // Animation initialization
   useEffect(() => {
@@ -133,15 +169,15 @@ export function CameraControls() {
     );
 
     applyCameraOrientation(camera, interpolatedQ, controls);
-    dispatch(setCameraQuaternion(quaternionToTuple(interpolatedQ)));
 
-    // Animation complete
     if (progress >= 1) {
       applyCameraOrientation(camera, targetQ.normalize(), controls);
-      dispatch(setCameraQuaternion(quaternionToTuple(targetQ)));
+      updateCamera({
+        quaternion: quaternionToTuple(targetQ),
+        targetQuaternion: null,
+      });
 
       animationRef.current = null;
-      dispatch(setTargetCameraQuaternion(null));
       setFrameloop("demand");
     }
   });

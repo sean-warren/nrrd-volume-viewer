@@ -1,6 +1,7 @@
+import type { QuaternionTuple } from "shared/types/viewport";
 import { CanvasTexture, Quaternion, Vector3 } from "three";
 
-export type QuaternionTuple = [number, number, number, number];
+export type { QuaternionTuple };
 export type CardinalDirection = "up" | "down" | "left" | "right";
 export type RollDirection = 1 | -1;
 

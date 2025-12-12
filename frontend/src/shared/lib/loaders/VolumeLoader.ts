@@ -1,14 +1,11 @@
 import { computeGradientMagnitudeAsync } from "shared/lib/gradientMagnitude";
 import { computeHistogram } from "shared/lib/histogram";
 import { logDebug, logError } from "shared/lib/logger";
+import { defaultAttributes, generateVolumeId, store, updateVolume } from "shared/store";
 import {
-  defaultAttributes,
-  generateVolumeId,
   setGradientTexture,
   setVolumeTexture,
-  store,
-  updateVolume,
-} from "shared/store";
+} from "shared/store/textureCache";
 import type { VolumeData, VolumeParser, VolumeState } from "shared/types";
 import {
   ClampToEdgeWrapping,

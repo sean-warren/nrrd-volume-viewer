@@ -22,7 +22,6 @@ import type {
 
 export interface GradientMagnitudeResult {
   texture: Data3DTexture;
-  maxGradient: number;
 }
 
 export interface GradientComputeProgress {
@@ -74,7 +73,7 @@ export function computeGradientMagnitudeAsync(
       } else if (data.type === "complete") {
         const texture = createGradientTexture(data.gradients, data.shape);
         worker.terminate();
-        resolve({ texture, maxGradient: data.maxGradient });
+        resolve({ texture });
       }
     };
 
@@ -136,8 +135,7 @@ export function computeGradientMagnitude(
   }
 
   // Compute normalization range (0.2% - 99.8% of min-max)
-  const { lowValue, highValue, maxGradient } =
-    computeNormalizationRange(rawGradients);
+  const { lowValue, highValue } = computeNormalizationRange(rawGradients);
 
   // Second pass: normalize using percentile range and quantize to Uint8
   const normalizedGradients = new Uint8Array(totalVoxels);
@@ -164,7 +162,7 @@ export function computeGradientMagnitude(
   texture.wrapR = ClampToEdgeWrapping;
   texture.needsUpdate = true;
 
-  return { texture, maxGradient };
+  return { texture };
 }
 
 /**
@@ -173,7 +171,6 @@ export function computeGradientMagnitude(
 function computeNormalizationRange(values: Float32Array): {
   lowValue: number;
   highValue: number;
-  maxGradient: number;
 } {
   let min = Infinity;
   let max = -Infinity;
@@ -188,7 +185,6 @@ function computeNormalizationRange(values: Float32Array): {
   return {
     lowValue: min + range * LOW_PERCENT,
     highValue: min + range * HIGH_PERCENT,
-    maxGradient: max,
   };
 }
 

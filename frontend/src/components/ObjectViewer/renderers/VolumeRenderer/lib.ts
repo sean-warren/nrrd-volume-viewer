@@ -1,7 +1,10 @@
-import type { VolumeState } from "shared/types";
+interface VolumeScaleInput {
+  shape: [number, number, number];
+  voxelSize: number;
+}
 
 export const getVolumeScale = (
-  volume: VolumeState
+  volume: VolumeScaleInput
 ): [number, number, number] => {
   const [x, y, z] = volume.shape.map((d) => d * volume.voxelSize);
   const max = Math.max(x, y, z);

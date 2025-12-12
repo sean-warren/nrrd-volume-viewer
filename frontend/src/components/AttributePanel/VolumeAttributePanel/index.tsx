@@ -5,13 +5,17 @@ import {
 import type { TransferFunctionUpdater } from "components/TransferFunctionEditor/types";
 import { useCallback, useRef } from "react";
 import {
-  defaultAttributes,
-  selectActiveVolume,
-  selectActiveVolumeId,
-  updateVolumeAttributes,
+  selectActiveViewport,
+  selectDataMetadata,
+  selectDocumentById,
+  updateVolumeSettings,
   useAppDispatch,
   useAppSelector,
 } from "shared/store";
+import {
+  defaultVolumeSettings,
+  type VolumeDocument,
+} from "shared/types/document";
 import { CropBoxControls } from "../CropBoxControls";
 import { RenderingControls } from "../RenderingControls";
 import { PanelAccordion } from "./styled";
@@ -22,21 +26,32 @@ import { PanelAccordion } from "./styled";
  */
 export function VolumeAttributePanel() {
   const dispatch = useAppDispatch();
-  const activeVolumeId = useAppSelector(selectActiveVolumeId);
-  const volume = useAppSelector(selectActiveVolume);
+
+  // Get active document via viewport
+  const activeViewport = useAppSelector(selectActiveViewport);
+  const documentId = activeViewport?.documentId;
+  const document = useAppSelector((state) =>
+    selectDocumentById(state, documentId ?? null)
+  ) as VolumeDocument | undefined;
+
+  // Get data metadata for histogram
+  const dataId = document?.dataId;
+  const dataMetadata = useAppSelector((state) =>
+    dataId ? selectDataMetadata(state, dataId) : undefined
+  );
 
   // Use ref to avoid recreating handleChange when values change
   const valueRef = useRef<TransferFunctionValue | null>(null);
 
-  // Use volume attributes if loaded, otherwise use defaults
-  const attributes = volume?.attributes ?? defaultAttributes;
+  // Use document settings if loaded, otherwise use defaults
+  const settings = document?.settings ?? defaultVolumeSettings;
   const transferFunctionValue: TransferFunctionValue = {
-    colormap: attributes.colormap,
-    opacity: attributes.opacity,
-    rangeMin: attributes.rangeMin,
-    rangeMax: attributes.rangeMax,
-    colormapMin: attributes.colormapMin,
-    colormapMax: attributes.colormapMax,
+    colormap: settings.colormap,
+    opacity: settings.opacity,
+    rangeMin: settings.rangeMin,
+    rangeMax: settings.rangeMax,
+    colormapMin: settings.colormapMin,
+    colormapMax: settings.colormapMax,
   };
 
   // Keep ref in sync
@@ -44,14 +59,14 @@ export function VolumeAttributePanel() {
 
   const handleChange = useCallback(
     (updater: TransferFunctionUpdater) => {
-      if (!activeVolumeId || !valueRef.current) return;
+      if (!documentId || !valueRef.current) return;
 
       // Handle functional update
       const newValue =
         typeof updater === "function" ? updater(valueRef.current) : updater;
 
       dispatch(
-        updateVolumeAttributes(activeVolumeId, {
+        updateVolumeSettings(documentId, {
           colormap: newValue.colormap,
           opacity: newValue.opacity,
           rangeMin: newValue.rangeMin,
@@ -61,7 +76,7 @@ export function VolumeAttributePanel() {
         })
       );
     },
-    [activeVolumeId, dispatch]
+    [documentId, dispatch]
   );
 
   return (
@@ -69,7 +84,7 @@ export function VolumeAttributePanel() {
       <PanelAccordion title="Transfer Function">
         <TransferFunctionEditor
           value={transferFunctionValue}
-          histogram={volume?.histogram}
+          histogram={dataMetadata?.histogram}
           onChange={handleChange}
         />
       </PanelAccordion>
