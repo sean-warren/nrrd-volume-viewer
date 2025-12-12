@@ -1,21 +1,23 @@
 import { useState } from "react";
 import { Arrow, Container, Content, Header } from "./styled";
 
-interface CollapsibleSectionProps {
+interface AccordionProps {
   title: string;
   defaultCollapsed?: boolean;
+  className?: string;
   children: React.ReactNode;
 }
 
-export function CollapsibleSection({
+export function Accordion({
   title,
   defaultCollapsed = false,
+  className,
   children,
-}: CollapsibleSectionProps) {
+}: AccordionProps) {
   const [collapsed, setCollapsed] = useState(defaultCollapsed);
 
   return (
-    <Container>
+    <Container className={className}>
       <Header $collapsed={collapsed} onClick={() => setCollapsed(!collapsed)}>
         {title}
         <Arrow $collapsed={collapsed}>▶</Arrow>

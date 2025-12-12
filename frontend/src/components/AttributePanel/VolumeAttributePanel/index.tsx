@@ -12,9 +12,9 @@ import {
   useAppDispatch,
   useAppSelector,
 } from "shared/store";
-import { CollapsibleSection } from "../CollapsibleSection";
 import { CropBoxControls } from "../CropBoxControls";
 import { RenderingControls } from "../RenderingControls";
+import { PanelAccordion } from "./styled";
 
 /**
  * Volume attribute panel.
@@ -66,19 +66,19 @@ export function VolumeAttributePanel() {
 
   return (
     <>
-      <CollapsibleSection title="Transfer Function">
+      <PanelAccordion title="Transfer Function">
         <TransferFunctionEditor
           value={transferFunctionValue}
           histogram={volume?.histogram}
           onChange={handleChange}
         />
-      </CollapsibleSection>
-      <CollapsibleSection title="Crop">
+      </PanelAccordion>
+      <PanelAccordion title="Crop">
         <CropBoxControls />
-      </CollapsibleSection>
-      <CollapsibleSection title="Advanced Rendering Settings" defaultCollapsed>
+      </PanelAccordion>
+      <PanelAccordion title="Advanced Rendering Settings" defaultCollapsed>
         <RenderingControls />
-      </CollapsibleSection>
+      </PanelAccordion>
     </>
   );
 }

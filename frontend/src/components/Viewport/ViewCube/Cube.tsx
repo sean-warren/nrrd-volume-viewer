@@ -16,11 +16,15 @@ import {
   getQuaternionForFace,
 } from "./lib";
 
+interface CubeProps {
+  onHoverChange?: (hovered: boolean) => void;
+}
+
 /**
  * Interactive 3D cube that displays axis-labeled faces and responds to clicks.
  * The cube's rotation is synchronized with the main viewport camera (inverted).
  */
-export function Cube() {
+export function Cube({ onHoverChange }: CubeProps) {
   const meshRef = useRef<Mesh>(null);
   const cameraQuaternion = useAppSelector(selectCameraQuaternion);
   const dispatch = useAppDispatch();
@@ -78,8 +82,22 @@ export function Cube() {
     [dispatch]
   );
 
+  const handlePointerOver = useCallback(() => {
+    onHoverChange?.(true);
+  }, [onHoverChange]);
+
+  const handlePointerOut = useCallback(() => {
+    onHoverChange?.(false);
+  }, [onHoverChange]);
+
   return (
-    <mesh ref={meshRef} material={materials} onClick={handleClick}>
+    <mesh
+      ref={meshRef}
+      material={materials}
+      onClick={handleClick}
+      onPointerOver={handlePointerOver}
+      onPointerOut={handlePointerOut}
+    >
       <boxGeometry args={[1, 1, 1]} />
     </mesh>
   );

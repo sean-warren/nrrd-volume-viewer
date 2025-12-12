@@ -24,9 +24,9 @@ export function LoadingIndicator() {
   if (!isLoading && !isOptimizing) return null;
 
   return (
-    <Container $centered={isLoading}>
-      <Label $large={isLoading}>{isLoading ? "Loading" : "Optimizing"}</Label>
-      <ProgressBarContainer $large={isLoading}>
+    <Container>
+      <Label>{isLoading ? "Loading" : "Optimizing"}</Label>
+      <ProgressBarContainer>
         {isLoading ? (
           <ProgressBarIndeterminate />
         ) : (

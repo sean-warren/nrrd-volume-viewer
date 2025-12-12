@@ -12,12 +12,13 @@ export const Container = styled.div`
   user-select: none;
 `;
 
-export const CanvasWrapper = styled.div`
+export const CanvasWrapper = styled.div<{ $hovered?: boolean }>`
   position: absolute;
   top: 10px;
   left: 10px;
   width: 80px;
   height: 80px;
+  cursor: ${(p) => (p.$hovered ? "pointer" : "default")};
 `;
 
 const buttonBase = css`

@@ -1,9 +1,7 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 import type { CardinalDirection } from "./lib";
 
-// -----------------------------------------------------------------------------
-// Types
-// -----------------------------------------------------------------------------
+const REPEAT_THROTTLE_MS = 200;
 
 interface KeyboardHandlers {
   onCardinal: (direction: CardinalDirection) => void;
@@ -18,10 +16,6 @@ type HotkeyAction =
   | { type: "roll"; direction: "left" | "right" }
   | { type: "cycleIncrement" }
   | { type: "fitToView" };
-
-// -----------------------------------------------------------------------------
-// Hotkey Configuration
-// -----------------------------------------------------------------------------
 
 /**
  * Keyboard shortcut mappings for ViewCube controls.
@@ -47,21 +41,28 @@ const HOTKEY_MAP: Record<string, HotkeyAction> = {
   f: { type: "fitToView" },
 } as const;
 
-// -----------------------------------------------------------------------------
-// Hook
-// -----------------------------------------------------------------------------
-
 /**
  * Keyboard shortcut handler for ViewCube controls.
  * All shortcuts require the Alt modifier key.
+ * Repeated keypresses are throttled.
  */
 export function useViewCubeKeyboard(handlers: KeyboardHandlers): void {
+  const lastRepeatTime = useRef<Record<string, number>>({});
+
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if (!e.altKey) return;
 
-      const action = HOTKEY_MAP[e.key.toLowerCase()];
+      const key = e.key.toLowerCase();
+      const action = HOTKEY_MAP[key];
       if (!action) return;
+
+      if (e.repeat) {
+        const now = Date.now();
+        const lastTime = lastRepeatTime.current[key] ?? 0;
+        if (now - lastTime < REPEAT_THROTTLE_MS) return;
+        lastRepeatTime.current[key] = now;
+      }
 
       e.preventDefault();
 

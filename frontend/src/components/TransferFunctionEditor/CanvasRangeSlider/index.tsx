@@ -1,6 +1,6 @@
 import { memo, useCallback, useEffect, useRef } from "react";
 import { setupCanvas } from "./lib";
-import { Canvas, Container, Handle, HandleArea } from "./styled";
+import { Canvas, CanvasWrapper, Container, Handle, HandleArea } from "./styled";
 
 export interface CanvasRangeSliderProps {
   /** Current range value [min, max] in [0, 1] */
@@ -90,8 +90,10 @@ export const CanvasRangeSlider = memo(function CanvasRangeSlider({
 
   return (
     <Container ref={containerRef} $height={height}>
-      <Canvas ref={canvasRef} />
-      {children}
+      <CanvasWrapper>
+        <Canvas ref={canvasRef} />
+        {children}
+      </CanvasWrapper>
       <HandleArea>
         <Handle $position={minValue} onMouseDown={handleMouseDown("min")} />
         <Handle $position={maxValue} onMouseDown={handleMouseDown("max")} />

@@ -4,6 +4,11 @@ import styled from "styled-components";
 export const Container = styled.div<{ $height?: number }>`
   position: relative;
   height: ${(p) => p.$height ?? 160}px;
+`;
+
+export const CanvasWrapper = styled.div`
+  position: absolute;
+  inset: 0;
   border-radius: 4px;
   overflow: hidden;
   border: 1px solid ${theme.colors.border};

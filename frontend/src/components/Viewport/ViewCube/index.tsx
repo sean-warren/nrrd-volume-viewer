@@ -96,6 +96,8 @@ export function ViewCube() {
 
   useViewCubeKeyboard(keyboardHandlers);
 
+  const [cubeHovered, setCubeHovered] = useState(false);
+
   return (
     <Container>
       <RotateLeftButton onClick={handleRotateLeft} title="Rotate counter-clockwise (Alt+Q)">
@@ -125,11 +127,11 @@ export function ViewCube() {
         {increment}°
       </IncrementToggle>
 
-      <CanvasWrapper>
+      <CanvasWrapper $hovered={cubeHovered}>
         <Canvas frameloop="demand">
           <OrthographicCamera makeDefault position={[0, 0, 3]} zoom={40} near={0.1} far={10} />
           <SceneLighting />
-          <Cube />
+          <Cube onHoverChange={setCubeHovered} />
         </Canvas>
       </CanvasWrapper>
     </Container>

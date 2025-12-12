@@ -18,10 +18,6 @@ export const Header = styled.button<{ $collapsed: boolean }>`
   font-weight: 500;
   cursor: pointer;
   text-align: left;
-  margin: 0 -${theme.spacing.lg};
-  padding-left: ${theme.spacing.lg};
-  padding-right: ${theme.spacing.lg};
-  width: calc(100% + ${theme.spacing.lg} * 2);
 
   &:hover {
     color: ${theme.colors.accent};
