@@ -131,6 +131,7 @@ export function CameraControls({ cameraRef }: CameraControlsProps) {
   useEffect(() => {
     if (targetZoom === null) return;
 
+    // eslint-disable-next-line react-hooks/immutability
     camera.zoom = clampZoom(targetZoom);
     camera.updateProjectionMatrix();
     invalidate();
