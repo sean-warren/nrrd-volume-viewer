@@ -1,0 +1,433 @@
+#!/usr/bin/env python3
+"""Grow a meandering, space-filling curve inside arbitrary walls.
+
+The model is a growing elastic rod confined to a box ("differential growth"):
+
+  * the curve is a chain of nodes joined by springs with a fixed rest length
+  * a bending term keeps it smooth (stiffer -> rounder, fatter lobes)
+  * nodes that are far apart along the chain but close in space repel, which
+    is what keeps a constant gap between neighbouring strands
+  * the walls are a signed distance field that pushes nodes back inside
+  * new nodes are inserted at random wherever the curve is not yet crowded, so
+    the rod keeps lengthening, buckles, and folds until the space is jammed
+
+Walls can be a built-in shape, a JSON file of polygons (even-odd fill, so a
+polygon inside another is a hole/obstacle), or a black/white mask image.
+
+    python meander.py --shape blob --out blob.svg
+    python meander.py --walls room.json --gap 3 --seed 7 --png room.png
+    python meander.py --mask logo.png --curves 3 --out logo.svg
+
+Requires numpy and scipy. matplotlib is only needed for --png and --mask.
+"""
+import argparse
+import json
+import math
+
+import numpy as np
+from scipy import ndimage
+from scipy.spatial import cKDTree
+
+
+# ----------------------------------------------------------------- walls ---
+
+def preset(name):
+    """Built-in wall shapes, each a list of polygons in a ~100 unit box."""
+    t = np.linspace(0, 2 * np.pi, 180, endpoint=False)
+    circle = lambda cx, cy, r: np.c_[cx + r * np.cos(t), cy + r * np.sin(t)]
+    if name == "square":
+        return [np.array([[0, 0], [100, 0], [100, 100], [0, 100]], float)]
+    if name == "circle":
+        return [circle(50, 50, 50)]
+    if name == "L":
+        return [np.array([[0, 0], [100, 0], [100, 45], [45, 45], [45, 100], [0, 100]], float)]
+    if name == "ring":  # disc with an off-centre round obstacle
+        return [circle(50, 50, 50), circle(60, 55, 16)]
+    if name == "pillars":  # box with obstacles
+        return [np.array([[0, 0], [120, 0], [120, 80], [0, 80]], float),
+                circle(30, 28, 9), circle(62, 52, 12), circle(95, 25, 8),
+                np.array([[84, 50], [104, 50], [104, 66], [84, 66]], float)]
+    if name == "blob":
+        r = 38 + 7 * np.sin(3 * t + 0.5) + 5 * np.sin(5 * t + 2) + 3 * np.sin(2 * t)
+        return [np.c_[50 + r * np.cos(t), 50 + r * np.sin(t)]]
+    raise SystemExit(f"unknown shape {name!r}")
+
+
+PRESETS = ["square", "circle", "L", "ring", "pillars", "blob"]
+
+
+class Walls:
+    """Allowed region as a signed distance field on a grid (positive inside)."""
+
+    def __init__(self, inside, origin, cell, polygons=None):
+        self.origin = np.asarray(origin, float)   # world xy of pixel (0, 0)
+        self.cell = cell                          # world units per pixel
+        self.polygons = polygons
+        self.inside = inside
+        self.sdf = (ndimage.distance_transform_edt(inside)
+                    - ndimage.distance_transform_edt(~inside)) * cell
+        gy, gx = np.gradient(self.sdf, cell)
+        self.gx, self.gy = gx, gy
+        h, w = inside.shape
+        self.size = np.array([w, h]) * cell
+
+    @classmethod
+    def from_polygons(cls, polygons, res=600):
+        polygons = [np.asarray(p, float) for p in polygons]
+        pts = np.vstack(polygons)
+        lo, hi = pts.min(0), pts.max(0)
+        cell = (hi - lo).max() / res
+        lo = lo - 3 * cell
+        w, h = np.ceil((hi + 3 * cell - lo) / cell).astype(int)
+        x = lo[0] + (np.arange(w) + 0.5) * cell
+        y = lo[1] + (np.arange(h) + 0.5) * cell
+        X, Y = np.meshgrid(x, y)
+        inside = np.zeros((h, w), bool)
+        for poly in polygons:  # even-odd rule across all polygons
+            for (x0, y0), (x1, y1) in zip(poly, np.roll(poly, -1, axis=0)):
+                if y0 == y1:
+                    continue
+                cross = ((y0 > Y) != (y1 > Y)) & (X < x0 + (Y - y0) * (x1 - x0) / (y1 - y0))
+                inside ^= cross
+        return cls(inside, lo + 0.5 * cell, cell, polygons)
+
+    @classmethod
+    def from_mask(cls, path, res=600):
+        import matplotlib.image as mpimg
+        img = np.asarray(mpimg.imread(path), float)
+        if img.ndim == 3:
+            alpha = img[..., 3] if img.shape[2] == 4 else 1.0
+            img = img[..., :3].mean(-1) * alpha
+        if img.max() > 1:
+            img = img / 255.0
+        zoom = min(1.0, res / max(img.shape))
+        if zoom < 1:
+            img = ndimage.zoom(img, zoom, order=1)
+        inside = np.pad(img > 0.5, 3)  # white = allowed; pad so the edge is a wall
+        return cls(inside, (-3.0, -3.0), 1.0)
+
+    def _sample(self, field, p):
+        ij = ((p - self.origin) / self.cell).T
+        return ndimage.map_coordinates(field, [ij[1], ij[0]], order=1, mode="nearest")
+
+    def distance(self, p):
+        return self._sample(self.sdf, p)
+
+    def normal(self, p):
+        n = np.c_[self._sample(self.gx, p), self._sample(self.gy, p)]
+        return n / np.maximum(np.linalg.norm(n, axis=1, keepdims=True), 1e-9)
+
+    def outlines(self):
+        """Wall outlines as a list of closed polylines, for drawing."""
+        if self.polygons is not None:
+            return self.polygons
+        import matplotlib
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        fig = plt.figure()
+        cs = plt.contour(self.sdf, levels=[0.0])
+        segs = [s * self.cell + self.origin for s in cs.allsegs[0] if len(s) > 2]
+        plt.close(fig)
+        return segs
+
+
+# ------------------------------------------------------------ simulation ---
+
+def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=1.0, wall_gap=None,
+         max_iters=8000, seed=0, seed_points=None, on_frame=None, verbose=True):
+    """Return a list of (n, 2) arrays: the grown curves.
+
+    gap        centre-to-centre distance between neighbouring strands
+    stiffness  bending stiffness; ~0.3 is floppy and wiggly, ~4 is fat lobes
+    fill       how full to pack the space, 0..1 (1 = grow until fully jammed)
+    wall_gap   clearance to the walls (default 0.6 * gap)
+    """
+    rng = np.random.default_rng(seed)
+    rest = gap * 0.3                      # spring rest length
+    skip = int(gap / rest)                # chain neighbours exempt from repulsion
+    wall_gap = gap * 0.6 if wall_gap is None else wall_gap
+    k_spring, k_tension, k_bend, k_repel, k_wall = 0.3, 0.03, 0.04 * stiffness, 0.6, 1.0
+    dt = min(1.0, 1.8 / (4 * k_spring + 4 * k_tension + 16 * k_bend))   # explicit-step stability
+    grow_rate, crowd_limit = 0.02, 0.6
+    max_step = 0.25 * rest
+    area = float((walls.sdf > wall_gap).sum()) * walls.cell ** 2
+    target_len = fill * area / gap if fill < 1 else np.inf
+    growing = True
+
+    # --- seeds: a short squiggle at each seed point (default: random interior)
+    ys, xs = np.nonzero(walls.sdf > wall_gap + gap)
+    if len(xs) == 0:
+        raise SystemExit("gap is too large for these walls")
+    chains = []
+    for c in range(curves):
+        if seed_points and c < len(seed_points):
+            centre = np.asarray(seed_points[c], float)
+        else:
+            i = rng.integers(len(xs))
+            centre = walls.origin + np.array([xs[i], ys[i]]) * walls.cell
+        a = rng.uniform(0, 2 * np.pi)
+        if closed:
+            t = np.linspace(0, 2 * np.pi, 8, endpoint=False)
+            pts = centre + rest * 8 / (2 * np.pi) * np.c_[np.cos(t), np.sin(t)]
+        else:
+            s = (np.arange(6) - 2.5) * rest
+            pts = centre + np.outer(s, [np.cos(a), np.sin(a)])
+        chains.append(pts + rng.normal(0, 0.05 * rest, pts.shape))
+
+    quiet = 0
+    for it in range(max_iters):
+        sizes = [len(c) for c in chains]
+        P = np.vstack(chains)
+        F = np.zeros_like(P)
+        cid = np.repeat(np.arange(len(chains)), sizes)
+        idx = np.concatenate([np.arange(n) for n in sizes])
+        crowd = np.zeros(len(P))
+
+        # strand-strand repulsion
+        pairs = cKDTree(P).query_pairs(gap, output_type="ndarray")
+        if len(pairs):
+            i, j = pairs.T
+            di = np.abs(idx[i] - idx[j])
+            if closed:
+                di = np.minimum(di, np.asarray(sizes)[cid[i]] - di)
+            keep = (cid[i] != cid[j]) | (di > skip)
+            i, j, di = i[keep], j[keep], di[keep]
+            d = P[i] - P[j]
+            dist = np.maximum(np.linalg.norm(d, axis=1), 1e-9)
+            mag = 1.0 - dist / gap
+            f = (k_repel * mag / dist)[:, None] * d
+            np.add.at(F, i, f)
+            np.add.at(F, j, -f)
+            far = (cid[i] != cid[j]) | (di > 3 * skip)   # a different strand, not own bend
+            np.add.at(crowd, i[far], mag[far])
+            np.add.at(crowd, j[far], mag[far])
+
+        # walls
+        dw = walls.distance(P)
+        push = np.clip((wall_gap - dw) / wall_gap, 0, 3)
+        F += (k_wall * push * gap * 0.3)[:, None] * walls.normal(P)
+        crowd += 2 * push
+
+        # springs + bending, per chain
+        start = 0
+        for n in sizes:
+            sl = slice(start, start + n)
+            p = P[sl]
+            nxt = np.roll(p, -1, 0) - p
+            ln = np.maximum(np.linalg.norm(nxt, axis=1), 1e-9)
+            fs = (k_spring * (ln - rest) / ln)[:, None] * nxt
+            lap = np.roll(p, -1, 0) + np.roll(p, 1, 0) - 2 * p
+            if not closed:
+                fs[-1] = 0
+                lap[0] = lap[-1] = 0     # free ends: no moment
+            bend = 2 * lap - np.roll(lap, -1, 0) - np.roll(lap, 1, 0)   # -biharmonic
+            if not closed:
+                bend[0], bend[-1] = -lap[1], -lap[-2]
+            F[sl] += fs - np.roll(fs, 1, 0) + k_tension * lap + k_bend * bend
+            start += n
+
+        # overdamped step, clamped for stability
+        F *= dt
+        if growing:   # a little thermal jiggle so a straight, compressed rod can buckle
+            F += rng.normal(0, 0.01 * rest, F.shape)
+        step = np.linalg.norm(F, axis=1)
+        F *= np.minimum(1.0, max_step / np.maximum(step, 1e-9))[:, None]
+        P = P + F
+        outside = walls.distance(P) < 0
+        if outside.any():   # hard safety net: never leave the allowed region
+            P[outside] += walls.normal(P[outside]) * (-walls.distance(P[outside]) + walls.cell)[:, None]
+
+        # growth: split random edges that still have room around them
+        length = sum(np.linalg.norm(np.diff(P[a:b], axis=0), axis=1).sum()
+                     for a, b in zip(np.cumsum([0] + sizes[:-1]), np.cumsum(sizes)))
+        if length >= target_len:
+            growing = False
+        new_chains, inserted, start = [], 0, 0
+        for n in sizes:
+            p, cr = P[start:start + n], crowd[start:start + n]
+            start += n
+            m = n if closed else n - 1
+            a, b = p[:m], np.roll(p, -1, 0)[:m]
+            room = np.maximum(cr[:m], np.roll(cr, -1)[:m]) < crowd_limit
+            ln = np.linalg.norm(b - a, axis=1)
+            split = growing & room & (rng.random(m) < grow_rate) & (ln > 0.75 * rest)
+            split |= ln > 1.6 * rest
+            if split.any():
+                k = np.nonzero(split)[0]
+                mid = 0.5 * (a[k] + b[k]) + rng.normal(0, 0.02 * rest, (len(k), 2))
+                p = np.insert(p, k + 1, mid, axis=0)
+                inserted += len(k)
+            new_chains.append(p)
+        chains = new_chains
+
+        quiet = 0 if inserted else quiet + 1
+        if on_frame and it % 25 == 0:
+            on_frame(it, chains)
+        if verbose and it % 500 == 0:
+            print(f"  iter {it:5d}  nodes {sum(len(c) for c in chains)}")
+        if quiet > 400:     # jammed (or full enough) and relaxed
+            break
+    if verbose:
+        print(f"  done at iter {it}, {sum(len(c) for c in chains)} nodes")
+    return chains
+
+
+# ---------------------------------------------------------------- output ---
+
+def densify(pts, closed, k=5):
+    """Lightly smooth pts and resample k times denser along a Catmull-Rom spline."""
+    pts = np.array(pts)
+    for _ in range(3):
+        lap = np.roll(pts, -1, 0) + np.roll(pts, 1, 0) - 2 * pts
+        if not closed:
+            lap[0] = lap[-1] = 0
+        pts += 0.25 * lap
+    p = np.vstack([pts[-1], pts, pts[:2]]) if closed else np.vstack([pts[0], pts, pts[-1]])
+    n = len(pts) if closed else len(pts) - 1
+    p0, p1, p2, p3 = p[:n], p[1:n + 1], p[2:n + 2], p[3:n + 3]
+    out = []
+    for t in np.arange(k) / k:
+        out.append(0.5 * (2 * p1 + (p2 - p0) * t + (2 * p0 - 5 * p1 + 4 * p2 - p3) * t ** 2
+                          + (3 * p1 - p0 - 3 * p2 + p3) * t ** 3))
+    q = np.stack(out, 1).reshape(-1, 2)
+    return q if closed else np.vstack([q, pts[-1]])
+
+
+def smooth_path(pts, closed):
+    """SVG path data for a Catmull-Rom spline through pts."""
+    p = np.vstack([pts[-1], pts, pts[:2]]) if closed else np.vstack([pts[0], pts, pts[-1]])
+    n = len(pts) if closed else len(pts) - 1
+    d = [f"M{p[1][0]:.2f},{p[1][1]:.2f}"]
+    for i in range(1, n + 1):
+        c1 = p[i] + (p[i + 1] - p[i - 1]) / 6
+        c2 = p[i + 1] - (p[i + 2] - p[i]) / 6
+        d.append(f"C{c1[0]:.2f},{c1[1]:.2f} {c2[0]:.2f},{c2[1]:.2f} {p[i+1][0]:.2f},{p[i+1][1]:.2f}")
+    return "".join(d) + ("Z" if closed else "")
+
+
+def band_outline(pts, closed, width):
+    """Edges of a band of the given width centred on pts: a list of closed polylines."""
+    q = np.vstack([pts[-1], pts, pts[0]]) if closed else np.vstack([2 * pts[0] - pts[1], pts, 2 * pts[-1] - pts[-2]])
+    t = q[2:] - q[:-2]
+    t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+    nrm = np.c_[-t[:, 1], t[:, 0]] * width / 2
+    left, right = pts + nrm, pts - nrm
+    if closed:
+        return [left, right]
+
+    def cap(centre, start):   # semicircle from `start` round to the opposite side
+        a0 = math.atan2(*(start - centre)[::-1])
+        a = a0 - np.linspace(0, np.pi, 10)[1:-1]
+        return centre + width / 2 * np.c_[np.cos(a), np.sin(a)]
+
+    return [np.vstack([left, cap(pts[-1], left[-1]), right[::-1], cap(pts[0], right[0])])]
+
+
+def write_svg(path, walls, chains, closed, width, color, wall_color, background, outline=False):
+    x0, y0 = walls.origin - walls.cell
+    w, h = walls.size + 2 * walls.cell
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0:.2f} {y0:.2f} {w:.2f} {h:.2f}" '
+           f'width="{900}" height="{900 * h / w:.0f}">']
+    if background != "none":
+        out.append(f'<rect x="{x0:.2f}" y="{y0:.2f}" width="{w:.2f}" height="{h:.2f}" fill="{background}"/>')
+    if wall_color != "none":
+        dw = "".join("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in poly) + "Z" for poly in walls.outlines())
+        out.append(f'<path d="{dw}" fill="none" stroke="{wall_color}" stroke-width="{width * 0.5:.3f}" '
+                   'stroke-linejoin="round"/>')
+    for c in chains:
+        if outline:
+            d = "".join("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in e) + "Z"
+                        for e in band_outline(densify(c, closed), closed, width))
+            out.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width * 0.08:.3f}"/>')
+        else:
+            out.append(f'<path d="{smooth_path(c, closed)}" fill="none" stroke="{color}" '
+                       f'stroke-width="{width:.3f}" stroke-linecap="round" stroke-linejoin="round"/>')
+    out.append("</svg>")
+    with open(path, "w") as f:
+        f.write("\n".join(out))
+
+
+def write_png(path, walls, chains, closed, width, color, wall_color, background, outline=False):
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    w, h = walls.size
+    fig = plt.figure(figsize=(8, 8 * h / w), dpi=150)
+    ax = fig.add_axes([0, 0, 1, 1])
+    pt = 8 * 72 / w   # points per world unit
+    if wall_color != "none":
+        for poly in walls.outlines():
+            q = np.vstack([poly, poly[:1]])
+            ax.plot(q[:, 0], q[:, 1], color=wall_color, lw=width * 0.5 * pt, solid_joinstyle="round")
+    for c in chains:
+        c = densify(c, closed)
+        if outline:
+            for e in band_outline(c, closed, width):
+                q = np.vstack([e, e[:1]])
+                ax.plot(q[:, 0], q[:, 1], color=color, lw=max(width * 0.08 * pt, 0.8))
+            continue
+        q = np.vstack([c, c[:1]]) if closed else c
+        ax.plot(q[:, 0], q[:, 1], color=color, lw=width * pt, solid_capstyle="round", solid_joinstyle="round")
+    ax.set_xlim(walls.origin[0], walls.origin[0] + w)
+    ax.set_ylim(walls.origin[1] + h, walls.origin[1])   # y down, like SVG
+    ax.set_aspect("equal")
+    ax.axis("off")
+    fig.savefig(path, facecolor=None if background == "none" else background,
+                transparent=background == "none")
+    plt.close(fig)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    src = ap.add_mutually_exclusive_group()
+    src.add_argument("--shape", choices=PRESETS, default="blob", help="built-in walls (default: blob)")
+    src.add_argument("--walls", metavar="JSON", help='polygon file: {"polygons": [[[x, y], ...], ...]} '
+                     "(even-odd fill: nested polygons are obstacles)")
+    src.add_argument("--mask", metavar="IMAGE", help="mask image, white = allowed region (units are pixels)")
+    ap.add_argument("--gap", type=float, help="strand spacing, centre to centre (default: size / 22)")
+    ap.add_argument("--wall-gap", type=float, help="clearance to walls (default: 0.6 * gap)")
+    ap.add_argument("--stiffness", type=float, default=1.0, help="bending stiffness; 0.3 wiggly, 4 fat lobes")
+    ap.add_argument("--fill", type=float, default=1.0, help="how full to pack, 0..1; 1 = until jammed (default)")
+    ap.add_argument("--curves", type=int, default=1, help="number of separate curves")
+    ap.add_argument("--closed", action="store_true", help="grow closed loops instead of open strands")
+    ap.add_argument("--start", type=float, nargs=2, action="append", metavar=("X", "Y"),
+                    help="seed point for a curve (repeatable; default: random)")
+    ap.add_argument("--seed", type=int, default=0, help="random seed")
+    ap.add_argument("--iters", type=int, default=8000, help="max iterations (stops early once jammed)")
+    ap.add_argument("--line-width", type=float, help="stroke width (default: gap * 0.3)")
+    ap.add_argument("--outline", action="store_true", help="draw the two edges of the band instead of a "
+                    "solid stroke (for tracing or cutting)")
+    ap.add_argument("--color", default="#5b3a9e")
+    ap.add_argument("--wall-color", default="#999999", help='"none" to hide the walls')
+    ap.add_argument("--background", default="#f1efe6", help='"none" for transparent')
+    ap.add_argument("--out", default="meander.svg", help="output SVG")
+    ap.add_argument("--png", help="also write a PNG preview (needs matplotlib)")
+    ap.add_argument("--json", help="also dump the curve points as JSON")
+    a = ap.parse_args()
+
+    if a.mask:
+        walls = Walls.from_mask(a.mask)
+    elif a.walls:
+        with open(a.walls) as f:
+            data = json.load(f)
+        walls = Walls.from_polygons(data["polygons"] if isinstance(data, dict) else data)
+    else:
+        walls = Walls.from_polygons(preset(a.shape))
+
+    gap = a.gap or float(walls.size.max()) / 22
+    chains = grow(walls, gap, curves=a.curves, closed=a.closed, stiffness=a.stiffness, fill=a.fill,
+                  wall_gap=a.wall_gap, max_iters=a.iters, seed=a.seed, seed_points=a.start)
+    style = (a.line_width or gap * 0.3, a.color, a.wall_color, a.background)
+    write_svg(a.out, walls, chains, a.closed, *style, a.outline)
+    print("wrote", a.out)
+    if a.png:
+        write_png(a.png, walls, chains, a.closed, *style, a.outline)
+        print("wrote", a.png)
+    if a.json:
+        with open(a.json, "w") as f:
+            json.dump({"closed": a.closed, "curves": [np.round(c, 3).tolist() for c in chains]}, f)
+        print("wrote", a.json)
+
+
+if __name__ == "__main__":
+    main()
