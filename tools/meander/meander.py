@@ -100,7 +100,9 @@ class Walls:
                     continue
                 cross = ((y0 > Y) != (y1 > Y)) & (X < x0 + (Y - y0) * (x1 - x0) / (y1 - y0))
                 inside ^= cross
-        return cls(inside, lo + 0.5 * cell, cell, polygons)
+        walls = cls(inside, lo + 0.5 * cell, cell, polygons)
+        walls.bounds = (pts.min(0), pts.max(0))
+        return walls
 
     @classmethod
     def from_mask(cls, path, res=600):
@@ -115,7 +117,9 @@ class Walls:
         if zoom < 1:
             img = ndimage.zoom(img, zoom, order=1)
         inside = np.pad(img > 0.5, 3)  # white = allowed; pad so the edge is a wall
-        return cls(inside, (-3.0, -3.0), 1.0)
+        walls = cls(inside, (-3.0, -3.0), 1.0)
+        walls.bounds = (np.zeros(2), np.array(img.shape[::-1], float))
+        return walls
 
     def _sample(self, field, p):
         ij = ((p - self.origin) / self.cell).T
@@ -574,11 +578,15 @@ def stencil_pieces(pts, closed, width, count, bridge):
     return pieces
 
 
-def write_svg(path, walls, chains, closed, width, color, wall_color, background, outline=False, stencil=None):
+def write_svg(path, walls, chains, closed, width, color, wall_color, background, outline=False, stencil=None,
+              real=None):
     x0, y0 = walls.origin - walls.cell
     w, h = walls.size + 2 * walls.cell
-    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0:.2f} {y0:.2f} {w:.2f} {h:.2f}" '
-           f'width="{900}" height="{900 * h / w:.0f}">']
+    size = f'width="{900}" height="{900 * h / w:.0f}"'
+    if real:      # true physical size: the walls' bounding box is exactly `real` wide
+        (x0, y0), (w, h) = walls.bounds[0], walls.bounds[1] - walls.bounds[0]
+        size = f'width="{real[0]:g}{real[1]}" height="{real[0] * h / w:.4g}{real[1]}"'
+    out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0:.2f} {y0:.2f} {w:.2f} {h:.2f}" {size}>']
     if background != "none":
         out.append(f'<rect x="{x0:.2f}" y="{y0:.2f}" width="{w:.2f}" height="{h:.2f}" fill="{background}"/>')
     if wall_color != "none":
@@ -636,6 +644,46 @@ def write_png(path, walls, chains, closed, width, color, wall_color, background,
     plt.close(fig)
 
 
+def write_tiled_pdf(path, walls, chains, closed, width, real_inches, paper):
+    """Full-size paper template split across pages, for taping together and tracing."""
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib.backends.backend_pdf import PdfPages
+    pw, ph = {"letter": (8.5, 11.0), "a4": (8.27, 11.69)}[paper]
+    margin = 0.5
+    tw, th = pw - 2 * margin, ph - 2 * margin              # printed area per page, inches
+    lo, hi = walls.bounds
+    upi = (hi[0] - lo[0]) / real_inches                    # drawing units per inch
+    cols = math.ceil((hi[0] - lo[0]) / upi / tw - 1e-6)
+    rows = math.ceil((hi[1] - lo[1]) / upi / th - 1e-6)
+    edges = [e for c in chains for e in band_outline(densify(c, closed), closed, width)]
+    with PdfPages(path) as pdf:
+        for r in range(rows):
+            for c in range(cols):
+                fig = plt.figure(figsize=(pw, ph))
+                ax = fig.add_axes([margin / pw, margin / ph, tw / pw, th / ph])
+                for poly in walls.outlines():
+                    q = np.vstack([poly, poly[:1]])
+                    ax.plot(q[:, 0], q[:, 1], color="0.6", lw=1)
+                for e in edges:
+                    q = np.vstack([e, e[:1]]) if closed else e
+                    ax.plot(q[:, 0], q[:, 1], color="black", lw=0.8)
+                x0, y0 = lo[0] + c * tw * upi, lo[1] + r * th * upi
+                ax.set_xlim(x0, x0 + tw * upi)
+                ax.set_ylim(y0 + th * upi, y0)
+                ax.set_xticks([])
+                ax.set_yticks([])
+                for sp in ax.spines.values():
+                    sp.set(color="0.7", linestyle=":")
+                fig.text(0.5, margin / ph / 2, f"row {r + 1} of {rows}, column {c + 1} of {cols}   -   "
+                         "print at 100% (no scaling); trim or overlap at the dotted border",
+                         ha="center", va="center", fontsize=8)
+                pdf.savefig(fig)
+                plt.close(fig)
+    return rows, cols
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     src = ap.add_mutually_exclusive_group()
@@ -675,6 +723,11 @@ def main():
     ap.add_argument("--bridges", type=int, default=6, help="stencil: number of bridges per loop, evenly "
                     "spaced along the line (default 6; 1 is the bare minimum)")
     ap.add_argument("--bridge-width", type=float, help="stencil: width of each bridge (default: 0.5 line widths)")
+    ap.add_argument("--real-width", metavar="SIZE", help="physical width of the walls, e.g. 24in or 60cm: the SVG "
+                    "is written at true size, cropped exactly to the walls")
+    ap.add_argument("--tile-pdf", metavar="PDF", help="also write a full-size paper template split across pages "
+                    "(needs --real-width)")
+    ap.add_argument("--paper", choices=["letter", "a4"], default="letter", help="page size for --tile-pdf")
     ap.add_argument("--color", default="#5b3a9e")
     ap.add_argument("--wall-color", default="#999999", help='"none" to hide the walls')
     ap.add_argument("--background", default="#f1efe6", help='"none" for transparent')
@@ -708,7 +761,20 @@ def main():
                       seed=a.seed, seed_points=a.start)
     style = (a.line_width or gap * 0.3, a.color, a.wall_color, a.background)
     stencil = (max(a.bridges, 1), a.bridge_width or 0.5 * style[0]) if a.stencil else None
-    write_svg(a.out, walls, chains, a.closed, *style, a.outline, stencil)
+    real = None
+    if a.real_width:
+        import re
+        m = re.fullmatch(r"([0-9.]+)\s*(in|cm|mm)", a.real_width)
+        if not m:
+            ap.error("--real-width looks like 24in, 60cm or 600mm")
+        real = (float(m[1]), m[2])
+    write_svg(a.out, walls, chains, a.closed, *style, a.outline, stencil, real)
+    if a.tile_pdf:
+        if not real:
+            ap.error("--tile-pdf needs --real-width")
+        inches = real[0] / {"in": 1, "cm": 2.54, "mm": 25.4}[real[1]]
+        rows, cols = write_tiled_pdf(a.tile_pdf, walls, chains, a.closed, style[0], inches, a.paper)
+        print(f"wrote {a.tile_pdf} ({rows} x {cols} pages)")
     print("wrote", a.out)
     if a.png:
         write_png(a.png, walls, chains, a.closed, *style, a.outline, stencil)
