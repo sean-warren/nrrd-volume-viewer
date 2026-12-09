@@ -145,7 +145,8 @@ class Walls:
 # ------------------------------------------------------------ simulation ---
 
 def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5, curl_length=1.5, variation=0.6, variation_scale=3.0, wall_gap=None,
-         max_iters=8000, seed=0, seed_points=None, on_frame=None, verbose=True):
+         max_iters=8000, seed=0, seed_points=None, on_frame=None, verbose=True,
+         init=None, growth=True):
     """Return a list of (n, 2) arrays: the grown curves.
 
     gap        centre-to-centre distance between neighbouring strands
@@ -169,14 +170,14 @@ def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5
     grow_rate, crowd_limit = 0.02, 0.6
     max_step = 0.25 * rest
     sense = gap / max(fill, 0.3)          # growth stops once another strand is this close
-    growing = True
+    growing = growth
 
     # --- seeds: a short squiggle at each seed point (default: random interior)
     ys, xs = np.nonzero(walls.sdf > wall_gap + gap)
     if len(xs) == 0:
         raise SystemExit("gap is too large for these walls")
-    chains = []
-    for c in range(curves):
+    chains = [np.array(c, float) for c in init] if init is not None else []
+    for c in range(0 if init is not None else curves):
         if seed_points and c < len(seed_points):
             centre = np.asarray(seed_points[c], float)
         else:
@@ -310,7 +311,7 @@ def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5
 
 # ------------------------------------------------------- tree-outline mode ---
 
-def tree_loops(walls, gap, *, branching=0.7, bulb=0.25, variation=0.5, wall_gap=None,
+def tree_loops(walls, gap, *, branching=0.7, bulb=0.25, knob=0.3, variation=0.4, even=3, wall_gap=None,
                seed=0, verbose=True):
     """Closed loops that trace the outline of a random branching tree.
 
@@ -327,7 +328,7 @@ def tree_loops(walls, gap, *, branching=0.7, bulb=0.25, variation=0.5, wall_gap=
     from scipy.spatial import Delaunay
     rng = np.random.default_rng(seed)
     cell = walls.cell
-    s = 2.0 * gap                       # tree node spacing
+    s = 1.6 * gap                       # minimum tree node spacing (typical is ~1.3x this)
     r0 = 0.24 * s                       # tree half-thickness -> strands end up ~gap apart
     wall_gap = gap * 0.6 if wall_gap is None else wall_gap
     h, w = walls.sdf.shape
@@ -346,7 +347,7 @@ def tree_loops(walls, gap, *, branching=0.7, bulb=0.25, variation=0.5, wall_gap=
         if blocked[y, x]:
             continue
         pts.append((x, y))
-        rad = s * local[y, x] / cell * rng.uniform(0.8, 0.9 + 0.3 * variation)
+        rad = s * local[y, x] / cell * rng.uniform(0.95, 1.0 + 0.25 * variation)
         R = int(rad) + 1
         y0, y1, x0, x1 = max(y - R, 0), min(y + R + 1, h), max(x - R, 0), min(x + R + 1, w)
         yy, xx = np.ogrid[y0:y1, x0:x1]
@@ -357,7 +358,14 @@ def tree_loops(walls, gap, *, branching=0.7, bulb=0.25, variation=0.5, wall_gap=
     n = len(pix)
 
     yy, xx = np.mgrid[0:h, 0:w]
-    label = cKDTree(pix).query(np.c_[xx.ravel(), yy.ravel()])[1].reshape(h, w)   # nearest point
+    grid_xy = np.c_[xx.ravel(), yy.ravel()]
+    for _ in range(even):     # even out the spacing: move each point to the middle of its cell
+        label = cKDTree(pix).query(grid_xy)[1].reshape(h, w)
+        cm = np.array(ndimage.center_of_mass(ok, np.where(ok, label, -1), np.arange(n)))[:, ::-1]
+        good = np.isfinite(cm).all(1)
+        good[good] &= ok[cm[good, 1].round().astype(int), cm[good, 0].round().astype(int)]
+        pix[good] = cm[good]
+    label = cKDTree(pix).query(grid_xy)[1].reshape(h, w)   # nearest point
 
     # --- neighbour graph: Delaunay edges that are short and stay inside the walls
     tri = Delaunay(pix).simplices
@@ -444,10 +452,29 @@ def tree_loops(walls, gap, *, branching=0.7, bulb=0.25, variation=0.5, wall_gap=
     d_fence = ndimage.distance_transform_edt(~fence)
 
     # lobe width: tips of branches swell (bulb), everything varies a little (variation)
-    fat = np.exp(variation * rng.normal(0, 0.35, n)) * np.where(degree <= 1, 1 + bulb, 1 - 0.3 * bulb)
-    fat = ndimage.gaussian_filter(np.clip(fat, 0.5, 2.2)[label], 0.5 * gap / cell)
-    field = d_tree - fat * d_fence
-    field = ndimage.gaussian_filter(field, 0.3 * gap / cell)       # round everything off
+    fat = np.exp(variation * rng.normal(0, 0.35, n)) * np.where(degree <= 1, 1 + bulb, 1.0)
+    fat = ndimage.gaussian_filter(np.clip(fat, 0.6, 1.8)[label], 0.5 * gap / cell)
+    # knobs: the loop bulges out around every tree point, and in around every
+    # "fence point" (where three cells meet), so both sides of the line are knobby
+    def bumps(points, sigma):
+        img = np.zeros((h, w))
+        q = np.round(points).astype(int)
+        q = q[(q[:, 0] >= 0) & (q[:, 0] < w) & (q[:, 1] >= 0) & (q[:, 1] < h)]
+        np.add.at(img, (q[:, 1], q[:, 0]), 1.0)
+        return ndimage.gaussian_filter(img, sigma) * 2 * np.pi * sigma ** 2
+
+    A, B, C = pix[tri[:, 0]], pix[tri[:, 1]], pix[tri[:, 2]]
+    dd = 2 * (A[:, 0] * (B[:, 1] - C[:, 1]) + B[:, 0] * (C[:, 1] - A[:, 1]) + C[:, 0] * (A[:, 1] - B[:, 1]))
+    sq = [(P ** 2).sum(1) for P in (A, B, C)]
+    cc = np.c_[(sq[0] * (B[:, 1] - C[:, 1]) + sq[1] * (C[:, 1] - A[:, 1]) + sq[2] * (A[:, 1] - B[:, 1])) / dd,
+               (sq[0] * (C[:, 0] - B[:, 0]) + sq[1] * (A[:, 0] - C[:, 0]) + sq[2] * (B[:, 0] - A[:, 0])) / dd]
+    amp = knob * 0.6 * s / cell
+    sig = 0.3 * s / cell
+    knobby = d_tree - amp * bumps(pix, sig)
+    midway = knobby - (d_fence - amp * bumps(cc[np.isfinite(cc).all(1)], sig))
+    # a band of constant width around the tree, but never past the midway line to a fence
+    field = np.maximum(knobby - 0.5 * gap / cell * fat, midway)
+    field = ndimage.gaussian_filter(field, 0.2 * gap / cell)       # round everything off
     field = np.minimum(field, d_tree - 0.25 * gap / cell)          # keep every neck open
     holes = ndimage.binary_fill_holes(field < 0) & (field >= 0)    # no islands inside a lobe
     field[holes] = -0.5
@@ -587,17 +614,20 @@ def main():
     ap.add_argument("--mode", choices=["tree", "grow"], default="tree",
                     help="tree: outline of a random branching tree (knobby, always branching; default). "
                     "grow: growing elastic strand (smoother, longer runs)")
-    ap.add_argument("--branching", type=float, default=0.7,
-                    help="tree mode: 0 = long winding runs, 1 = stubby branches everywhere (default 0.7)")
-    ap.add_argument("--bulb", type=float, default=0.25,
-                    help="tree mode: how swollen the lobe tips are relative to the necks (default 0.25)")
+    ap.add_argument("--branching", type=float, default=0.85,
+                    help="tree mode: 0 = long winding runs, 1 = stubby branches everywhere (default 0.85)")
+    ap.add_argument("--knob", type=float, default=0.3,
+                    help="tree mode: how knobby the line is, bulging around every tree point (default 0.3)")
+    ap.add_argument("--bulb", type=float, default=0.15,
+                    help="tree mode: how swollen the lobe tips are relative to the necks (default 0.15)")
+    ap.add_argument("--relax", type=int, default=300, help="tree mode: iterations of elastic relaxation that even out spacing and round the bends (0 = raw outline; default 300)")
     ap.add_argument("--gap", type=float, help="strand spacing, centre to centre (default: size / 22)")
     ap.add_argument("--wall-gap", type=float, help="clearance to walls (default: 0.6 * gap)")
     ap.add_argument("--stiffness", type=float, default=3.0, help="bending stiffness; 0.3 wiggly, 4 fat lobes (default 3)")
     ap.add_argument("--fill", type=float, default=0.8, help="packing density, 0.3..1; lower = looser, less regular gaps (default 0.8)")
     ap.add_argument("--curl", type=float, default=1.5, help="built-in curliness; higher = more lobes and branching, 0 = long smooth runs (default 1.5)")
     ap.add_argument("--curl-length", type=float, default=1.5, help="typical lobe length in gaps (default 1.5)")
-    ap.add_argument("--variation", type=float, default=0.6, help="unevenness of spacing and lobe size; 0 = perfectly even, 1 = very irregular (default 0.6)")
+    ap.add_argument("--variation", type=float, default=0.4, help="unevenness of spacing and lobe size; 0 = perfectly even, 1 = very irregular (default 0.4)")
     ap.add_argument("--variation-scale", type=float, default=3.0, help="size of the wide/narrow patches, in gaps (default 3)")
     ap.add_argument("--curves", type=int, default=1, help="number of separate curves")
     ap.add_argument("--open", dest="closed", action="store_false", help="grow open strands instead of closed loops")
@@ -628,8 +658,12 @@ def main():
     gap = a.gap or float(walls.size.max()) / 22
     if a.mode == "tree":
         a.closed = True
-        chains = tree_loops(walls, gap, branching=a.branching, bulb=a.bulb, variation=a.variation,
+        chains = tree_loops(walls, gap, branching=a.branching, bulb=a.bulb, knob=a.knob, variation=a.variation,
                             wall_gap=a.wall_gap, seed=a.seed)
+        if a.relax:
+            chains = grow(walls, gap, closed=True, stiffness=a.stiffness, curl=0.0, variation=0.3 * a.variation,
+                          wall_gap=a.wall_gap, max_iters=a.relax, seed=a.seed, init=chains, growth=False,
+                          verbose=False)
     else:
         chains = grow(walls, gap, curves=a.curves, closed=a.closed, stiffness=a.stiffness, fill=a.fill,
                       curl=a.curl, curl_length=a.curl_length, variation=a.variation,
