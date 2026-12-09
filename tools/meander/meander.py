@@ -8,6 +8,8 @@ The model is a growing elastic rod confined to a box ("differential growth"):
   * nodes that are far apart along the chain but close in space repel, which
     is what keeps a constant gap between neighbouring strands
   * the walls are a signed distance field that pushes nodes back inside
+  * the strand is pre-curled: it has a built-in curvature that flips sign at
+    random, so it cannot lie straight and keeps branching into short lobes
   * new nodes are inserted at random wherever the curve is not yet crowded, so
     the rod keeps lengthening, buckles, and folds until the space is jammed
 
@@ -133,12 +135,15 @@ class Walls:
 
 # ------------------------------------------------------------ simulation ---
 
-def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=0.8, wall_gap=None,
+def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5, curl_length=1.5, wall_gap=None,
          max_iters=8000, seed=0, seed_points=None, on_frame=None, verbose=True):
     """Return a list of (n, 2) arrays: the grown curves.
 
     gap        centre-to-centre distance between neighbouring strands
     stiffness  bending stiffness; ~0.3 is floppy and wiggly, ~4 is fat lobes
+    curl       built-in curvature of the strand, in units of 1/gap, whose sign
+               flips at random every ~curl_length gaps. A pre-curled strand cannot
+               lie straight, so it keeps folding into short lobes; 0 = long runs
     fill       packing density, 0.3..1; lower leaves looser, less regular gaps
     wall_gap   clearance to the walls (default 0.6 * gap)
     """
@@ -172,6 +177,11 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=0.8, wall_ga
             s = (np.arange(6) - 2.5) * rest
             pts = centre + np.outer(s, [np.cos(a), np.sin(a)])
         chains.append(pts + rng.normal(0, 0.05 * rest, pts.shape))
+
+    # built-in ("pre-curled") curvature per node: sign flips at random along the strand
+    k0 = curl / gap * rest ** 2
+    p_flip = rest / (curl_length * gap)
+    curls = [k0 * rng.choice([-1.0, 1.0]) * np.ones(len(c)) for c in chains]
 
     quiet = 0
     for it in range(max_iters):
@@ -209,7 +219,7 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=0.8, wall_ga
 
         # springs + bending, per chain
         start = 0
-        for n in sizes:
+        for ci, n in enumerate(sizes):
             sl = slice(start, start + n)
             p = P[sl]
             nxt = np.roll(p, -1, 0) - p
@@ -219,6 +229,12 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=0.8, wall_ga
             if not closed:
                 fs[-1] = 0
                 lap[0] = lap[-1] = 0     # free ends: no moment
+            if k0:
+                tan = np.roll(p, -1, 0) - np.roll(p, 1, 0)
+                tan /= np.maximum(np.linalg.norm(tan, axis=1, keepdims=True), 1e-9)
+                lap = lap - curls[ci][:, None] * np.c_[-tan[:, 1], tan[:, 0]]
+                if not closed:
+                    lap[0] = lap[-1] = 0
             bend = 2 * lap - np.roll(lap, -1, 0) - np.roll(lap, 1, 0)   # -biharmonic
             if not closed:
                 bend[0], bend[-1] = -lap[1], -lap[-2]
@@ -238,7 +254,7 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=0.8, wall_ga
 
         # growth: split random edges that still have room around them
         new_chains, inserted, start = [], 0, 0
-        for n in sizes:
+        for ci, n in enumerate(sizes):
             p, cr = P[start:start + n], crowd[start:start + n]
             start += n
             m = n if closed else n - 1
@@ -251,6 +267,8 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=0.8, wall_ga
                 k = np.nonzero(split)[0]
                 mid = 0.5 * (a[k] + b[k]) + rng.normal(0, 0.02 * rest, (len(k), 2))
                 p = np.insert(p, k + 1, mid, axis=0)
+                new = curls[ci][k] * np.where(rng.random(len(k)) < p_flip, -1.0, 1.0)
+                curls[ci] = np.insert(curls[ci], k + 1, new)
                 inserted += len(k)
             new_chains.append(p)
         chains = new_chains
@@ -381,10 +399,12 @@ def main():
     src.add_argument("--mask", metavar="IMAGE", help="mask image, white = allowed region (units are pixels)")
     ap.add_argument("--gap", type=float, help="strand spacing, centre to centre (default: size / 22)")
     ap.add_argument("--wall-gap", type=float, help="clearance to walls (default: 0.6 * gap)")
-    ap.add_argument("--stiffness", type=float, default=1.0, help="bending stiffness; 0.3 wiggly, 4 fat lobes")
+    ap.add_argument("--stiffness", type=float, default=3.0, help="bending stiffness; 0.3 wiggly, 4 fat lobes (default 3)")
     ap.add_argument("--fill", type=float, default=0.8, help="packing density, 0.3..1; lower = looser, less regular gaps (default 0.8)")
+    ap.add_argument("--curl", type=float, default=1.5, help="built-in curliness; higher = more lobes and branching, 0 = long smooth runs (default 1.5)")
+    ap.add_argument("--curl-length", type=float, default=1.5, help="typical lobe length in gaps (default 1.5)")
     ap.add_argument("--curves", type=int, default=1, help="number of separate curves")
-    ap.add_argument("--closed", action="store_true", help="grow closed loops instead of open strands")
+    ap.add_argument("--open", dest="closed", action="store_false", help="grow open strands instead of closed loops")
     ap.add_argument("--start", type=float, nargs=2, action="append", metavar=("X", "Y"),
                     help="seed point for a curve (repeatable; default: random)")
     ap.add_argument("--seed", type=int, default=0, help="random seed")
@@ -410,7 +430,7 @@ def main():
         walls = Walls.from_polygons(preset(a.shape))
 
     gap = a.gap or float(walls.size.max()) / 22
-    chains = grow(walls, gap, curves=a.curves, closed=a.closed, stiffness=a.stiffness, fill=a.fill,
+    chains = grow(walls, gap, curves=a.curves, closed=a.closed, stiffness=a.stiffness, fill=a.fill, curl=a.curl, curl_length=a.curl_length,
                   wall_gap=a.wall_gap, max_iters=a.iters, seed=a.seed, seed_points=a.start)
     style = (a.line_width or gap * 0.3, a.color, a.wall_color, a.background)
     write_svg(a.out, walls, chains, a.closed, *style, a.outline)
