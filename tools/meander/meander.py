@@ -311,7 +311,7 @@ def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5
 
 # ------------------------------------------------------- tree-outline mode ---
 
-def tree_loops(walls, gap, *, branching=0.7, bulb=0.25, knob=0.3, variation=0.4, even=3, wall_gap=None,
+def tree_loops(walls, gap, *, branching=1.0, bulb=0.15, knob=0.6, variation=0.4, even=3, wall_gap=None,
                seed=0, verbose=True):
     """Closed loops that trace the outline of a random branching tree.
 
@@ -614,10 +614,10 @@ def main():
     ap.add_argument("--mode", choices=["tree", "grow"], default="tree",
                     help="tree: outline of a random branching tree (knobby, always branching; default). "
                     "grow: growing elastic strand (smoother, longer runs)")
-    ap.add_argument("--branching", type=float, default=0.85,
-                    help="tree mode: 0 = long winding runs, 1 = stubby branches everywhere (default 0.85)")
-    ap.add_argument("--knob", type=float, default=0.3,
-                    help="tree mode: how knobby the line is, bulging around every tree point (default 0.3)")
+    ap.add_argument("--branching", type=float, default=1.0,
+                    help="tree mode: 0 = long winding runs, 1 = stubby branches everywhere (default 1)")
+    ap.add_argument("--knob", type=float, default=0.6,
+                    help="tree mode: how knobby the line is, bulging around every tree point (default 0.6)")
     ap.add_argument("--bulb", type=float, default=0.15,
                     help="tree mode: how swollen the lobe tips are relative to the necks (default 0.15)")
     ap.add_argument("--relax", type=int, default=300, help="tree mode: iterations of elastic relaxation that even out spacing and round the bends (0 = raw outline; default 300)")
