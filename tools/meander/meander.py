@@ -550,26 +550,27 @@ def band_outline(pts, closed, width):
     return [np.vstack([left, cap(pts[-1], left[-1]), right[::-1], cap(pts[0], right[0])])]
 
 
-def stencil_pieces(pts, closed, width, every, bridge):
-    """Cut shapes for a stencil: the band chopped into sausages with uncut bridges between.
+def stencil_pieces(pts, closed, width, count, bridge):
+    """Cut shapes for a stencil: the band split into `count` pieces with uncut bridges between.
 
     A closed line cut all the way round would let the middle of the stencil fall
-    out, so every `every` units along the line a strip `bridge` wide is left uncut.
+    out, so `count` strips, each `bridge` wide, are left uncut across the line,
+    evenly spaced along it. The pieces have square ends.
     """
     pts = densify(pts, closed)
     q = np.vstack([pts, pts[:1]]) if closed else pts
     arc = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
     total = arc[-1]
-    n = max(int(round(total / every)), 2)
     at = lambda t: np.c_[np.interp(t, arc, q[:, 0]), np.interp(t, arc, q[:, 1])]
     pieces = []
-    for k in range(n):
-        a = k * total / n + bridge / 2 + width / 2       # round ends add width / 2 each
-        b = (k + 1) * total / n - bridge / 2 - width / 2
-        if b <= a:
-            continue
-        inner = arc[(arc > a) & (arc < b)]
-        pieces += band_outline(at(np.concatenate([[a], inner, [b]])), False, width)
+    for k in range(count):
+        a = k * total / count + bridge / 2
+        b = (k + 1) * total / count - bridge / 2
+        mid = at(np.concatenate([[a], arc[(arc > a) & (arc < b)], [b]]))
+        t = np.gradient(mid, axis=0)
+        t /= np.maximum(np.linalg.norm(t, axis=1, keepdims=True), 1e-9)
+        nrm = np.c_[-t[:, 1], t[:, 0]] * width / 2
+        pieces.append(np.vstack([mid + nrm, (mid - nrm)[::-1]]))
     return pieces
 
 
@@ -671,9 +672,9 @@ def main():
                     "solid stroke (for tracing or cutting)")
     ap.add_argument("--stencil", action="store_true", help="cut-ready output: the line as closed shapes with "
                     "uncut bridges across it, so the middle of the stencil stays attached")
-    ap.add_argument("--bridge-every", type=float, help="stencil: distance between bridges along the line "
-                    "(default: 12 line widths)")
-    ap.add_argument("--bridge-width", type=float, help="stencil: width of each bridge (default: 0.6 line widths)")
+    ap.add_argument("--bridges", type=int, default=6, help="stencil: number of bridges per loop, evenly "
+                    "spaced along the line (default 6; 1 is the bare minimum)")
+    ap.add_argument("--bridge-width", type=float, help="stencil: width of each bridge (default: 0.5 line widths)")
     ap.add_argument("--color", default="#5b3a9e")
     ap.add_argument("--wall-color", default="#999999", help='"none" to hide the walls')
     ap.add_argument("--background", default="#f1efe6", help='"none" for transparent')
@@ -706,7 +707,7 @@ def main():
                       variation_scale=a.variation_scale, wall_gap=a.wall_gap, max_iters=a.iters,
                       seed=a.seed, seed_points=a.start)
     style = (a.line_width or gap * 0.3, a.color, a.wall_color, a.background)
-    stencil = (a.bridge_every or 12 * style[0], a.bridge_width or 0.6 * style[0]) if a.stencil else None
+    stencil = (max(a.bridges, 1), a.bridge_width or 0.5 * style[0]) if a.stencil else None
     write_svg(a.out, walls, chains, a.closed, *style, a.outline, stencil)
     print("wrote", a.out)
     if a.png:
