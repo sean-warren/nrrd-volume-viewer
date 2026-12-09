@@ -550,7 +550,30 @@ def band_outline(pts, closed, width):
     return [np.vstack([left, cap(pts[-1], left[-1]), right[::-1], cap(pts[0], right[0])])]
 
 
-def write_svg(path, walls, chains, closed, width, color, wall_color, background, outline=False):
+def stencil_pieces(pts, closed, width, every, bridge):
+    """Cut shapes for a stencil: the band chopped into sausages with uncut bridges between.
+
+    A closed line cut all the way round would let the middle of the stencil fall
+    out, so every `every` units along the line a strip `bridge` wide is left uncut.
+    """
+    pts = densify(pts, closed)
+    q = np.vstack([pts, pts[:1]]) if closed else pts
+    arc = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(q, axis=0), axis=1))])
+    total = arc[-1]
+    n = max(int(round(total / every)), 2)
+    at = lambda t: np.c_[np.interp(t, arc, q[:, 0]), np.interp(t, arc, q[:, 1])]
+    pieces = []
+    for k in range(n):
+        a = k * total / n + bridge / 2 + width / 2       # round ends add width / 2 each
+        b = (k + 1) * total / n - bridge / 2 - width / 2
+        if b <= a:
+            continue
+        inner = arc[(arc > a) & (arc < b)]
+        pieces += band_outline(at(np.concatenate([[a], inner, [b]])), False, width)
+    return pieces
+
+
+def write_svg(path, walls, chains, closed, width, color, wall_color, background, outline=False, stencil=None):
     x0, y0 = walls.origin - walls.cell
     w, h = walls.size + 2 * walls.cell
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0:.2f} {y0:.2f} {w:.2f} {h:.2f}" '
@@ -562,7 +585,11 @@ def write_svg(path, walls, chains, closed, width, color, wall_color, background,
         out.append(f'<path d="{dw}" fill="none" stroke="{wall_color}" stroke-width="{width * 0.5:.3f}" '
                    'stroke-linejoin="round"/>')
     for c in chains:
-        if outline:
+        if stencil:
+            d = "".join("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in e) + "Z"
+                        for e in stencil_pieces(c, closed, width, *stencil))
+            out.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width * 0.05:.3f}"/>')
+        elif outline:
             d = "".join("M" + "L".join(f"{x:.2f},{y:.2f}" for x, y in e) + "Z"
                         for e in band_outline(densify(c, closed), closed, width))
             out.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="{width * 0.08:.3f}"/>')
@@ -574,7 +601,7 @@ def write_svg(path, walls, chains, closed, width, color, wall_color, background,
         f.write("\n".join(out))
 
 
-def write_png(path, walls, chains, closed, width, color, wall_color, background, outline=False):
+def write_png(path, walls, chains, closed, width, color, wall_color, background, outline=False, stencil=None):
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -587,6 +614,10 @@ def write_png(path, walls, chains, closed, width, color, wall_color, background,
             q = np.vstack([poly, poly[:1]])
             ax.plot(q[:, 0], q[:, 1], color=wall_color, lw=width * 0.5 * pt, solid_joinstyle="round")
     for c in chains:
+        if stencil:     # preview: the openings, filled, i.e. what gets painted
+            for e in stencil_pieces(c, closed, width, *stencil):
+                ax.fill(e[:, 0], e[:, 1], color=color, lw=0)
+            continue
         c = densify(c, closed)
         if outline:
             for e in band_outline(c, closed, width):
@@ -638,6 +669,11 @@ def main():
     ap.add_argument("--line-width", type=float, help="stroke width (default: gap * 0.3)")
     ap.add_argument("--outline", action="store_true", help="draw the two edges of the band instead of a "
                     "solid stroke (for tracing or cutting)")
+    ap.add_argument("--stencil", action="store_true", help="cut-ready output: the line as closed shapes with "
+                    "uncut bridges across it, so the middle of the stencil stays attached")
+    ap.add_argument("--bridge-every", type=float, help="stencil: distance between bridges along the line "
+                    "(default: 12 line widths)")
+    ap.add_argument("--bridge-width", type=float, help="stencil: width of each bridge (default: 0.6 line widths)")
     ap.add_argument("--color", default="#5b3a9e")
     ap.add_argument("--wall-color", default="#999999", help='"none" to hide the walls')
     ap.add_argument("--background", default="#f1efe6", help='"none" for transparent')
@@ -670,10 +706,11 @@ def main():
                       variation_scale=a.variation_scale, wall_gap=a.wall_gap, max_iters=a.iters,
                       seed=a.seed, seed_points=a.start)
     style = (a.line_width or gap * 0.3, a.color, a.wall_color, a.background)
-    write_svg(a.out, walls, chains, a.closed, *style, a.outline)
+    stencil = (a.bridge_every or 12 * style[0], a.bridge_width or 0.6 * style[0]) if a.stencil else None
+    write_svg(a.out, walls, chains, a.closed, *style, a.outline, stencil)
     print("wrote", a.out)
     if a.png:
-        write_png(a.png, walls, chains, a.closed, *style, a.outline)
+        write_png(a.png, walls, chains, a.closed, *style, a.outline, stencil)
         print("wrote", a.png)
     if a.json:
         with open(a.json, "w") as f:
