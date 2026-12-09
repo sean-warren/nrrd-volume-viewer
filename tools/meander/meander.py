@@ -133,13 +133,13 @@ class Walls:
 
 # ------------------------------------------------------------ simulation ---
 
-def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=1.0, wall_gap=None,
+def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=0.8, wall_gap=None,
          max_iters=8000, seed=0, seed_points=None, on_frame=None, verbose=True):
     """Return a list of (n, 2) arrays: the grown curves.
 
     gap        centre-to-centre distance between neighbouring strands
     stiffness  bending stiffness; ~0.3 is floppy and wiggly, ~4 is fat lobes
-    fill       how full to pack the space, 0..1 (1 = grow until fully jammed)
+    fill       packing density, 0.3..1; lower leaves looser, less regular gaps
     wall_gap   clearance to the walls (default 0.6 * gap)
     """
     rng = np.random.default_rng(seed)
@@ -150,8 +150,7 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=1.0, wall_ga
     dt = min(1.0, 1.8 / (4 * k_spring + 4 * k_tension + 16 * k_bend))   # explicit-step stability
     grow_rate, crowd_limit = 0.02, 0.6
     max_step = 0.25 * rest
-    area = float((walls.sdf > wall_gap).sum()) * walls.cell ** 2
-    target_len = fill * area / gap if fill < 1 else np.inf
+    sense = gap / max(fill, 0.3)          # growth stops once another strand is this close
     growing = True
 
     # --- seeds: a short squiggle at each seed point (default: random interior)
@@ -184,7 +183,7 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=1.0, wall_ga
         crowd = np.zeros(len(P))
 
         # strand-strand repulsion
-        pairs = cKDTree(P).query_pairs(gap, output_type="ndarray")
+        pairs = cKDTree(P).query_pairs(sense, output_type="ndarray")
         if len(pairs):
             i, j = pairs.T
             di = np.abs(idx[i] - idx[j])
@@ -194,13 +193,13 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=1.0, wall_ga
             i, j, di = i[keep], j[keep], di[keep]
             d = P[i] - P[j]
             dist = np.maximum(np.linalg.norm(d, axis=1), 1e-9)
-            mag = 1.0 - dist / gap
-            f = (k_repel * mag / dist)[:, None] * d
+            f = (k_repel * np.clip(1.0 - dist / gap, 0, None) / dist)[:, None] * d
             np.add.at(F, i, f)
             np.add.at(F, j, -f)
             far = (cid[i] != cid[j]) | (di > 3 * skip)   # a different strand, not own bend
-            np.add.at(crowd, i[far], mag[far])
-            np.add.at(crowd, j[far], mag[far])
+            mag = (1.0 - dist / sense)[far]
+            np.add.at(crowd, i[far], mag)
+            np.add.at(crowd, j[far], mag)
 
         # walls
         dw = walls.distance(P)
@@ -238,10 +237,6 @@ def grow(walls, gap, *, curves=1, closed=False, stiffness=1.0, fill=1.0, wall_ga
             P[outside] += walls.normal(P[outside]) * (-walls.distance(P[outside]) + walls.cell)[:, None]
 
         # growth: split random edges that still have room around them
-        length = sum(np.linalg.norm(np.diff(P[a:b], axis=0), axis=1).sum()
-                     for a, b in zip(np.cumsum([0] + sizes[:-1]), np.cumsum(sizes)))
-        if length >= target_len:
-            growing = False
         new_chains, inserted, start = [], 0, 0
         for n in sizes:
             p, cr = P[start:start + n], crowd[start:start + n]
@@ -387,7 +382,7 @@ def main():
     ap.add_argument("--gap", type=float, help="strand spacing, centre to centre (default: size / 22)")
     ap.add_argument("--wall-gap", type=float, help="clearance to walls (default: 0.6 * gap)")
     ap.add_argument("--stiffness", type=float, default=1.0, help="bending stiffness; 0.3 wiggly, 4 fat lobes")
-    ap.add_argument("--fill", type=float, default=1.0, help="how full to pack, 0..1; 1 = until jammed (default)")
+    ap.add_argument("--fill", type=float, default=0.8, help="packing density, 0.3..1; lower = looser, less regular gaps (default 0.8)")
     ap.add_argument("--curves", type=int, default=1, help="number of separate curves")
     ap.add_argument("--closed", action="store_true", help="grow closed loops instead of open strands")
     ap.add_argument("--start", type=float, nargs=2, action="append", metavar=("X", "Y"),
