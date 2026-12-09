@@ -1,7 +1,15 @@
 #!/usr/bin/env python3
 """Grow a meandering, space-filling curve inside arbitrary walls.
 
-The model is a growing elastic rod confined to a box ("differential growth"):
+Two generators (--mode):
+
+tree (default): scatter points through the region, join them into a random
+branching tree, and trace a closed loop midway between that tree and the
+"fences" separating branches. Every branch becomes a knobby lobe, so the loop
+is constantly branching and doubling back, with hand-drawn unevenness.
+
+grow: a growing elastic rod confined to a box ("differential growth"); smoother
+and more regular, with longer runs:
 
   * the curve is a chain of nodes joined by springs with a fixed rest length
   * a bending term keeps it smooth (stiffer -> rounder, fatter lobes)
@@ -16,11 +24,12 @@ The model is a growing elastic rod confined to a box ("differential growth"):
 Walls can be a built-in shape, a JSON file of polygons (even-odd fill, so a
 polygon inside another is a hole/obstacle), or a black/white mask image.
 
-    python meander.py --shape blob --out blob.svg
-    python meander.py --walls room.json --gap 3 --seed 7 --png room.png
-    python meander.py --mask logo.png --curves 3 --out logo.svg
+    python meander.py --shape square --gap 6 --seed 4 --out loop.svg --png loop.png
+    python meander.py --walls room.json --gap 3 --seed 7 --outline --out room.svg
+    python meander.py --mask logo.png --mode grow --curves 3 --out logo.svg
 
-Requires numpy and scipy. matplotlib is only needed for --png and --mask.
+Requires numpy, scipy and contourpy (installed with matplotlib). matplotlib
+itself is only needed for --png and --mask.
 """
 import argparse
 import json
@@ -299,6 +308,170 @@ def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5
     return chains
 
 
+# ------------------------------------------------------- tree-outline mode ---
+
+def tree_loops(walls, gap, *, branching=0.7, bulb=0.25, variation=0.5, wall_gap=None,
+               seed=0, verbose=True):
+    """Closed loops that trace the outline of a random branching tree.
+
+    Scatter points evenly through the region, join them into a random spanning
+    tree, fatten the tree into a blobby shape and return its outline. Every
+    branch of the tree becomes a lobe, so the loop is constantly branching and
+    doubling back, and the branch tips can be swollen into knobs.
+
+    branching  0 = long winding corridors, 1 = short stubby side branches everywhere
+    bulb       how much fatter the branch tips are than the necks (0 = none)
+    variation  unevenness of point spacing and lobe width
+    """
+    from contourpy import contour_generator
+    from scipy.spatial import Delaunay
+    rng = np.random.default_rng(seed)
+    cell = walls.cell
+    s = 2.0 * gap                       # tree node spacing
+    r0 = 0.24 * s                       # tree half-thickness -> strands end up ~gap apart
+    wall_gap = gap * 0.6 if wall_gap is None else wall_gap
+    h, w = walls.sdf.shape
+
+    noise = ndimage.gaussian_filter(rng.normal(size=(h, w)), 3 * gap / cell / 2.5)
+    noise = np.clip(noise / (2 * noise.std()), -1, 1)
+    local = np.exp(0.6 * variation * noise)          # spacing multiplier per pixel
+
+    # --- evenly scattered points: dart throwing with a "blocked" raster
+    ok = walls.sdf > wall_gap + r0
+    blocked = ~ok
+    ys, xs = np.nonzero(ok)
+    pts = []
+    for k in rng.permutation(len(xs)):
+        y, x = ys[k], xs[k]
+        if blocked[y, x]:
+            continue
+        pts.append((x, y))
+        rad = s * local[y, x] / cell * rng.uniform(0.8, 0.9 + 0.3 * variation)
+        R = int(rad) + 1
+        y0, y1, x0, x1 = max(y - R, 0), min(y + R + 1, h), max(x - R, 0), min(x + R + 1, w)
+        yy, xx = np.ogrid[y0:y1, x0:x1]
+        blocked[y0:y1, x0:x1] |= (yy - y) ** 2 + (xx - x) ** 2 < rad * rad
+    pix = np.array(pts, float)
+    if len(pix) < 4:
+        raise SystemExit("gap is too large for these walls")
+    n = len(pix)
+
+    yy, xx = np.mgrid[0:h, 0:w]
+    label = cKDTree(pix).query(np.c_[xx.ravel(), yy.ravel()])[1].reshape(h, w)   # nearest point
+
+    # --- neighbour graph: Delaunay edges that are short and stay inside the walls
+    tri = Delaunay(pix).simplices
+    e = np.unique(np.sort(np.vstack([tri[:, [0, 1]], tri[:, [1, 2]], tri[:, [0, 2]]]), axis=1), axis=0)
+    a, b = pix[e[:, 0]], pix[e[:, 1]]
+    length = np.linalg.norm(b - a, axis=1) * cell
+    t = np.linspace(0, 1, 9)[None, :, None]
+    along = a[:, None] + (b - a)[:, None] * t
+    clear = ndimage.map_coordinates(walls.sdf, [along[..., 1], along[..., 0]], order=1).min(1)
+    mid = (0.5 * (a + b)).astype(int)
+    owner = label[np.clip(along[..., 1].round().astype(int), 0, h - 1), np.clip(along[..., 0].round().astype(int), 0, w - 1)]
+    direct = ((owner == e[:, :1]) | (owner == e[:, 1:])).all(1)      # does not cut through a third cell
+    inside_ok = (clear > wall_gap + 0.5 * r0) & direct
+    spare = e[inside_ok][np.argsort(length[inside_ok])]   # for joining up stray pieces later
+    e = e[(length < 1.45 * s * local[mid[:, 1], mid[:, 0]]) & inside_ok]
+    nbrs = [[] for _ in range(n)]
+    for i, j in e:
+        nbrs[i].append(j)
+        nbrs[j].append(i)
+
+    # --- random spanning forest: mix of depth-first (long runs) and random (stubby branches)
+    parent = np.full(n, -2)
+    tree_edges = []
+    for root in rng.permutation(n):
+        if parent[root] != -2:
+            continue
+        parent[root] = -1
+        active = [root]
+        while active:
+            k = rng.integers(len(active)) if rng.random() < branching else len(active) - 1
+            i = active[k]
+            free = [j for j in nbrs[i] if parent[j] == -2]
+            if not free:
+                active.pop(k)
+                continue
+            j = free[rng.integers(len(free))]
+            parent[j] = i
+            tree_edges.append((i, j))
+            active.append(j)
+    # join separate pieces with the shortest spare edges, so there is one loop per region
+    comp = np.arange(n)
+
+    def find(i):
+        while comp[i] != i:
+            comp[i] = comp[comp[i]]
+            i = comp[i]
+        return i
+
+    for i, j in tree_edges:
+        comp[find(i)] = find(j)
+    for i, j in spare:
+        if find(i) != find(j):
+            comp[find(i)] = find(j)
+            tree_edges.append((i, j))
+    tree_edges = np.array(tree_edges)
+    degree = np.bincount(tree_edges.ravel(), minlength=n)
+
+    # --- the loop runs midway between the tree and a set of "fences": the borders
+    #     between the cells of points the tree does NOT join, plus the real walls.
+    #     Tree and fences interlock like two combs, so the result is one closed
+    #     loop per tree that never touches itself.
+    joined = np.sort(tree_edges, axis=1) @ np.array([n, 1])
+    fence = walls.sdf <= 0
+    for sl_a, sl_b in (((slice(None), slice(0, -1)), (slice(None), slice(1, None))),
+                       ((slice(0, -1), slice(None)), (slice(1, None), slice(None)))):
+        la, lb = label[sl_a], label[sl_b]
+        cut = (la != lb) & ~np.isin(np.minimum(la, lb) * n + np.maximum(la, lb), joined)
+        fence[sl_a] |= cut
+        fence[sl_b] |= cut
+
+    d_tree = np.full((h, w), 1e9)
+    pad = int(s / cell) + 2
+    for i, j in tree_edges:
+        p, q = pix[i], pix[j]
+        x0, x1 = int(min(p[0], q[0])) - pad, int(max(p[0], q[0])) + pad + 1
+        y0, y1 = int(min(p[1], q[1])) - pad, int(max(p[1], q[1])) + pad + 1
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, w), min(y1, h)
+        gy, gx = np.mgrid[y0:y1, x0:x1]
+        d = q - p
+        u = np.clip(((gx - p[0]) * d[0] + (gy - p[1]) * d[1]) / (d @ d), 0, 1)
+        dist = np.hypot(gx - p[0] - u * d[0], gy - p[1] - u * d[1])
+        d_tree[y0:y1, x0:x1] = np.minimum(d_tree[y0:y1, x0:x1], dist)
+    d_tree = np.minimum(d_tree, pad)
+    d_fence = ndimage.distance_transform_edt(~fence)
+
+    # lobe width: tips of branches swell (bulb), everything varies a little (variation)
+    fat = np.exp(variation * rng.normal(0, 0.35, n)) * np.where(degree <= 1, 1 + bulb, 1 - 0.3 * bulb)
+    fat = ndimage.gaussian_filter(np.clip(fat, 0.5, 2.2)[label], 0.5 * gap / cell)
+    field = d_tree - fat * d_fence
+    field = ndimage.gaussian_filter(field, 0.3 * gap / cell)       # round everything off
+    field = np.minimum(field, d_tree - 0.25 * gap / cell)          # keep every neck open
+    holes = ndimage.binary_fill_holes(field < 0) & (field >= 0)    # no islands inside a lobe
+    field[holes] = -0.5
+    field = np.maximum(field, (0.3 * gap - walls.sdf) / cell)      # keep clear of the walls
+
+    loops = []
+    for line in contour_generator(z=field).lines(0.0):
+        if len(line) < 30 or not np.allclose(line[0], line[-1]):
+            continue
+        line = line[:-1]
+        seg = np.linalg.norm(np.diff(np.vstack([line, line[:1]]), axis=0), axis=1)
+        arc = np.concatenate([[0], np.cumsum(seg)])
+        if arc[-1] * cell < 8 * gap:      # stray speck
+            continue
+        m = max(int(arc[-1] * cell / (0.3 * gap)), 12)             # resample evenly
+        tt = np.arange(m) / m * arc[-1]
+        closed_line = np.vstack([line, line[:1]])
+        loop = np.c_[np.interp(tt, arc, closed_line[:, 0]), np.interp(tt, arc, closed_line[:, 1])]
+        loops.append(loop * cell + walls.origin)
+    if verbose:
+        print(f"  {n} tree nodes, {len(loops)} loop(s)")
+    return loops
+
+
 # ---------------------------------------------------------------- output ---
 
 def densify(pts, closed, k=5):
@@ -411,6 +584,13 @@ def main():
     src.add_argument("--walls", metavar="JSON", help='polygon file: {"polygons": [[[x, y], ...], ...]} '
                      "(even-odd fill: nested polygons are obstacles)")
     src.add_argument("--mask", metavar="IMAGE", help="mask image, white = allowed region (units are pixels)")
+    ap.add_argument("--mode", choices=["tree", "grow"], default="tree",
+                    help="tree: outline of a random branching tree (knobby, always branching; default). "
+                    "grow: growing elastic strand (smoother, longer runs)")
+    ap.add_argument("--branching", type=float, default=0.7,
+                    help="tree mode: 0 = long winding runs, 1 = stubby branches everywhere (default 0.7)")
+    ap.add_argument("--bulb", type=float, default=0.25,
+                    help="tree mode: how swollen the lobe tips are relative to the necks (default 0.25)")
     ap.add_argument("--gap", type=float, help="strand spacing, centre to centre (default: size / 22)")
     ap.add_argument("--wall-gap", type=float, help="clearance to walls (default: 0.6 * gap)")
     ap.add_argument("--stiffness", type=float, default=3.0, help="bending stiffness; 0.3 wiggly, 4 fat lobes (default 3)")
@@ -446,9 +626,15 @@ def main():
         walls = Walls.from_polygons(preset(a.shape))
 
     gap = a.gap or float(walls.size.max()) / 22
-    chains = grow(walls, gap, curves=a.curves, closed=a.closed, stiffness=a.stiffness, fill=a.fill, curl=a.curl, curl_length=a.curl_length,
-                  variation=a.variation, variation_scale=a.variation_scale,
-                  wall_gap=a.wall_gap, max_iters=a.iters, seed=a.seed, seed_points=a.start)
+    if a.mode == "tree":
+        a.closed = True
+        chains = tree_loops(walls, gap, branching=a.branching, bulb=a.bulb, variation=a.variation,
+                            wall_gap=a.wall_gap, seed=a.seed)
+    else:
+        chains = grow(walls, gap, curves=a.curves, closed=a.closed, stiffness=a.stiffness, fill=a.fill,
+                      curl=a.curl, curl_length=a.curl_length, variation=a.variation,
+                      variation_scale=a.variation_scale, wall_gap=a.wall_gap, max_iters=a.iters,
+                      seed=a.seed, seed_points=a.start)
     style = (a.line_width or gap * 0.3, a.color, a.wall_color, a.background)
     write_svg(a.out, walls, chains, a.closed, *style, a.outline)
     print("wrote", a.out)
