@@ -135,7 +135,7 @@ class Walls:
 
 # ------------------------------------------------------------ simulation ---
 
-def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5, curl_length=1.5, wall_gap=None,
+def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5, curl_length=1.5, variation=0.6, variation_scale=3.0, wall_gap=None,
          max_iters=8000, seed=0, seed_points=None, on_frame=None, verbose=True):
     """Return a list of (n, 2) arrays: the grown curves.
 
@@ -144,6 +144,10 @@ def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5
     curl       built-in curvature of the strand, in units of 1/gap, whose sign
                flips at random every ~curl_length gaps. A pre-curled strand cannot
                lie straight, so it keeps folding into short lobes; 0 = long runs
+    variation  how uneven the spacing is: the gap is multiplied by a smooth random
+               field ranging over roughly exp(+-variation), with blobs about
+               variation_scale gaps across. Lobe curvature varies with it too.
+               0 = perfectly even
     fill       packing density, 0.3..1; lower leaves looser, less regular gaps
     wall_gap   clearance to the walls (default 0.6 * gap)
     """
@@ -178,10 +182,16 @@ def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5
             pts = centre + np.outer(s, [np.cos(a), np.sin(a)])
         chains.append(pts + rng.normal(0, 0.05 * rest, pts.shape))
 
+    # smooth random field in [-1, 1] that makes the spacing uneven from place to place
+    noise = ndimage.gaussian_filter(rng.normal(size=walls.sdf.shape), variation_scale * gap / walls.cell / 2.5)
+    noise = np.clip(noise / (2 * noise.std()), -1, 1)
+    max_scale = math.exp(variation)
+
     # built-in ("pre-curled") curvature per node: sign flips at random along the strand
     k0 = curl / gap * rest ** 2
     p_flip = rest / (curl_length * gap)
-    curls = [k0 * rng.choice([-1.0, 1.0]) * np.ones(len(c)) for c in chains]
+    curl_mag = lambda n: np.exp(variation * rng.normal(0, 0.7, n))
+    curls = [k0 * 0.2 * rng.choice([-1.0, 1.0], len(c)) for c in chains]   # seed: nearly uncurled
 
     quiet = 0
     for it in range(max_iters):
@@ -193,27 +203,30 @@ def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5
         crowd = np.zeros(len(P))
 
         # strand-strand repulsion
-        pairs = cKDTree(P).query_pairs(sense, output_type="ndarray")
+        scale = np.maximum(np.exp(variation * walls._sample(noise, P)), 0.85)   # local gap multiplier
+        pairs = cKDTree(P).query_pairs(sense * max_scale, output_type="ndarray")
         if len(pairs):
             i, j = pairs.T
             di = np.abs(idx[i] - idx[j])
             if closed:
                 di = np.minimum(di, np.asarray(sizes)[cid[i]] - di)
-            keep = (cid[i] != cid[j]) | (di > skip)
-            i, j, di = i[keep], j[keep], di[keep]
+            sc = 0.5 * (scale[i] + scale[j])
+            keep = (cid[i] != cid[j]) | (di > skip * sc)
+            i, j, di, sc = i[keep], j[keep], di[keep], sc[keep]
             d = P[i] - P[j]
             dist = np.maximum(np.linalg.norm(d, axis=1), 1e-9)
-            f = (k_repel * np.clip(1.0 - dist / gap, 0, None) / dist)[:, None] * d
+            f = (k_repel * np.clip(1.0 - dist / (gap * sc), 0, None) / dist)[:, None] * d
             np.add.at(F, i, f)
             np.add.at(F, j, -f)
-            far = (cid[i] != cid[j]) | (di > 3 * skip)   # a different strand, not own bend
-            mag = (1.0 - dist / sense)[far]
+            far = (cid[i] != cid[j]) | (di > 3 * skip * sc)   # a different strand, not own bend
+            mag = np.clip(1.0 - dist / (sense * sc), 0, None)[far]
             np.add.at(crowd, i[far], mag)
             np.add.at(crowd, j[far], mag)
 
         # walls
         dw = walls.distance(P)
-        push = np.clip((wall_gap - dw) / wall_gap, 0, 3)
+        wg = wall_gap * np.sqrt(scale)
+        push = np.clip((wg - dw) / wg, 0, 3)
         F += (k_wall * push * gap * 0.3)[:, None] * walls.normal(P)
         crowd += 2 * push
 
@@ -267,7 +280,8 @@ def grow(walls, gap, *, curves=1, closed=True, stiffness=3.0, fill=0.8, curl=1.5
                 k = np.nonzero(split)[0]
                 mid = 0.5 * (a[k] + b[k]) + rng.normal(0, 0.02 * rest, (len(k), 2))
                 p = np.insert(p, k + 1, mid, axis=0)
-                new = curls[ci][k] * np.where(rng.random(len(k)) < p_flip, -1.0, 1.0)
+                flip = rng.random(len(k)) < p_flip      # start a new lobe: new sign and tightness
+                new = np.where(flip, -np.sign(curls[ci][k]) * k0 * curl_mag(len(k)), curls[ci][k])
                 curls[ci] = np.insert(curls[ci], k + 1, new)
                 inserted += len(k)
             new_chains.append(p)
@@ -403,6 +417,8 @@ def main():
     ap.add_argument("--fill", type=float, default=0.8, help="packing density, 0.3..1; lower = looser, less regular gaps (default 0.8)")
     ap.add_argument("--curl", type=float, default=1.5, help="built-in curliness; higher = more lobes and branching, 0 = long smooth runs (default 1.5)")
     ap.add_argument("--curl-length", type=float, default=1.5, help="typical lobe length in gaps (default 1.5)")
+    ap.add_argument("--variation", type=float, default=0.6, help="unevenness of spacing and lobe size; 0 = perfectly even, 1 = very irregular (default 0.6)")
+    ap.add_argument("--variation-scale", type=float, default=3.0, help="size of the wide/narrow patches, in gaps (default 3)")
     ap.add_argument("--curves", type=int, default=1, help="number of separate curves")
     ap.add_argument("--open", dest="closed", action="store_false", help="grow open strands instead of closed loops")
     ap.add_argument("--start", type=float, nargs=2, action="append", metavar=("X", "Y"),
@@ -431,6 +447,7 @@ def main():
 
     gap = a.gap or float(walls.size.max()) / 22
     chains = grow(walls, gap, curves=a.curves, closed=a.closed, stiffness=a.stiffness, fill=a.fill, curl=a.curl, curl_length=a.curl_length,
+                  variation=a.variation, variation_scale=a.variation_scale,
                   wall_gap=a.wall_gap, max_iters=a.iters, seed=a.seed, seed_points=a.start)
     style = (a.line_width or gap * 0.3, a.color, a.wall_color, a.background)
     write_svg(a.out, walls, chains, a.closed, *style, a.outline)
